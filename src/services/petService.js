@@ -8,6 +8,41 @@ const { assertDatabaseReady, AppError, notFound } = errors;
 const { idFromParam } = ids;
 const { createRecord, pick } = shared;
 
+function validatePetValues(values, isCreate) {
+  const required = isCreate
+    ? ["ime", "vrsta"]
+    : [];
+  const fieldErrors = {};
+  for (const field of required) {
+    if (typeof values[field] !== "string" || values[field].trim() === "") {
+      fieldErrors[field] = ["Ovo polje je obavezno."];
+    }
+  }
+  if (values.ime !== undefined && (typeof values.ime !== "string" || values.ime.trim() === "")) {
+    fieldErrors.ime = ["Ime ljubimca ne može biti prazno."];
+  }
+  if (values.vrsta !== undefined && (typeof values.vrsta !== "string" || values.vrsta.trim() === "")) {
+    fieldErrors.vrsta = ["Vrsta ne može biti prazna."];
+  }
+  if (values.tezina !== undefined && (!Number.isFinite(Number(values.tezina)) || Number(values.tezina) <= 0)) {
+    fieldErrors.tezina = ["Težina mora biti broj veći od nule."];
+  }
+  if (values.datum_rodjenja !== undefined && values.datum_rodjenja !== null && values.datum_rodjenja !== "") {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(values.datum_rodjenja)) {
+      fieldErrors.datum_rodjenja = ["Datum rođenja mora biti u formatu YYYY-MM-DD."];
+    } else {
+      const today = new Date();
+      const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+      if (values.datum_rodjenja > todayValue) {
+        fieldErrors.datum_rodjenja = ["Datum rođenja ne može biti u budućnosti."];
+      }
+    }
+  }
+  if (Object.keys(fieldErrors).length) {
+    throw errors.validationError(fieldErrors);
+  }
+}
+
 const fields = [
   "ime",
   "vrsta",
@@ -56,6 +91,7 @@ async function update(value, data, auth) {
   }
   checkOwnership(pet, auth);
   const values = pick(data, fields);
+  validatePetValues(values, false);
   if (auth.role !== "admin") {
     delete values.vlasnik_id;
   }
@@ -78,6 +114,7 @@ async function remove(value, auth) {
 async function create(data, auth) {
   assertDatabaseReady();
   const values = pick(data, fields);
+  validatePetValues(values, true);
   if (auth.role === "admin") {
     const ownerId = Number(values.vlasnik_id);
     if (!values.vlasnik_id) {

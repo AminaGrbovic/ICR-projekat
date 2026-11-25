@@ -3,7 +3,7 @@ import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
 
-const { assertDatabaseReady, notFound } = errors;
+const { assertDatabaseReady, notFound, validationError } = errors;
 const { idFromParam } = ids;
 const { createRecord, pick } = shared;
 
@@ -30,6 +30,13 @@ async function getById(value) {
 
 async function create(data) {
   assertDatabaseReady();
+  const fieldErrors = {};
+  for (const field of ["ime", "prezime", "specijalizacija", "kontakt"]) {
+    if (typeof data[field] !== "string" || data[field].trim() === "") {
+      fieldErrors[field] = ["Ovo polje je obavezno."];
+    }
+  }
+  if (Object.keys(fieldErrors).length) throw validationError(fieldErrors);
   return createRecord(Vet, "vets", "veterinar_id", {
     ...pick(data, fields),
     status: 1,
@@ -42,7 +49,15 @@ async function update(value, data) {
   if (!vet) {
     throw notFound("Vet not found");
   }
-  Object.assign(vet, pick(data, fields));
+  const values = pick(data, fields);
+  const fieldErrors = {};
+  for (const [field, value] of Object.entries(values)) {
+    if (typeof value !== "string" || value.trim() === "") {
+      fieldErrors[field] = ["Ovo polje ne može biti prazno."];
+    }
+  }
+  if (Object.keys(fieldErrors).length) throw validationError(fieldErrors);
+  Object.assign(vet, values);
   await vet.save();
   return vet;
 }

@@ -6,8 +6,8 @@ const medicineSchema = new mongoose.Schema(
   {
     _id: Number,
     lijek_id: Number,
-    naziv: String,
-    cijena: Number,
+    naziv: { type: String, required: true, trim: true, maxlength: 255 },
+    cijena: { type: Number, required: true, min: [0, "Cijena ne može biti negativna."] },
   },
   {
     timestamps: false,

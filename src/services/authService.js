@@ -12,11 +12,13 @@ const { createRecord } = shared;
 async function registerOwner(data) {
   assertDatabaseReady();
   const errors = {};
-  if (await Owner.exists({ email: data.email })) {
-    errors.email = ["The email has already been taken."];
+  const normalizedEmail = data.email.toLowerCase();
+  const escapedEmail = normalizedEmail.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (await Owner.exists({ email: new RegExp(`^${escapedEmail}$`, "i") })) {
+    errors.email = ["Email adresa je već registrovana."];
   }
   if (await Owner.exists({ username: data.username })) {
-    errors.username = ["The username has already been taken."];
+    errors.username = ["Korisničko ime već postoji."];
   }
   if (Object.keys(errors).length) {
     throw validationError(errors);
@@ -28,7 +30,7 @@ async function registerOwner(data) {
     prezime: data.prezime,
     adresa: data.adresa,
     tel: data.tel,
-    email: data.email,
+    email: normalizedEmail,
     username: data.username,
     password,
     status: 1,
@@ -52,7 +54,7 @@ function passwordMatches(password, hash) {
 async function login(credentials) {
   assertDatabaseReady();
   const username = credentials.username.trim();
-  const password = credentials.password.trim();
+  const password = credentials.password;
 
   const admin = await Admin.findOne({ username }).select("+password");
   if (admin && (await passwordMatches(password, admin.password))) {

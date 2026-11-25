@@ -58,8 +58,16 @@ app.use((error, _req, res, next) => {
   if (error.code === 11000) {
     const field = Object.keys(error.keyPattern || {})[0] || "data";
     return res.status(422).json({
-      message: "The given data was invalid.",
-      errors: { [field]: [`The ${field} has already been taken.`] },
+      message: "Podaci nisu ispravni.",
+      errors: {
+        [field]: [
+          field === "email"
+            ? "Email adresa je već registrovana."
+            : field === "username"
+              ? "Korisničko ime već postoji."
+              : "Vrijednost već postoji.",
+        ],
+      },
     });
   }
   if (error instanceof SyntaxError && error.status === 400 && "body" in error) {
@@ -68,8 +76,13 @@ app.use((error, _req, res, next) => {
   if (error.status) {
     return res.status(error.status).json({ message: error.message });
   }
-  console.error(error);
-  return res.status(500).json({ message: "Internal server error" });
+  console.error("Neočekivana backend greška:", {
+    method: _req.method,
+    path: _req.originalUrl,
+    name: error.name,
+    message: error.message,
+  });
+  return res.status(500).json({ message: "Došlo je do neočekivane greške. Pokušajte ponovo." });
 });
 
 export default app;

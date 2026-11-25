@@ -6,13 +6,20 @@ const petSchema = new mongoose.Schema(
   {
     _id: Number,
     ljubimac_id: Number,
-    ime: String,
-    vrsta: String,
-    rasa: String,
-    pol: String,
-    datum_rodjenja: String,
-    tezina: Number,
-    vlasnik_id: Number,
+    ime: { type: String, required: true, trim: true, maxlength: 255 },
+    vrsta: { type: String, required: true, trim: true, maxlength: 255 },
+    rasa: { type: String, trim: true, maxlength: 255 },
+    pol: { type: String, trim: true, maxlength: 50 },
+    datum_rodjenja: {
+      type: String,
+      trim: true,
+      validate: {
+        validator: (value) => !value || /^\d{4}-\d{2}-\d{2}$/.test(value),
+        message: "Datum rođenja mora biti u formatu YYYY-MM-DD.",
+      },
+    },
+    tezina: { type: Number, min: [0, "Težina ne može biti negativna."] },
+    vlasnik_id: { type: Number, required: true, min: 1 },
     status: Number,
   },
   {

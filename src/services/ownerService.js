@@ -48,13 +48,27 @@ async function update(value, data) {
   }
 
   const values = pick(data, fields);
+  if (values.email) {
+    values.email = values.email.toLowerCase();
+  }
   const duplicateErrors = {};
   for (const field of ["email", "username"]) {
     if (
       values[field] !== undefined &&
-      (await Owner.exists({ [field]: values[field], _id: { $ne: owner._id } }))
+      (await Owner.exists(
+        field === "email"
+          ? {
+              email: new RegExp(`^${values.email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
+              _id: { $ne: owner._id },
+            }
+          : { [field]: values[field], _id: { $ne: owner._id } }
+      ))
     ) {
-      duplicateErrors[field] = [`The ${field} has already been taken.`];
+      duplicateErrors[field] = [
+        field === "email"
+          ? "Email adresa je već registrovana."
+          : "Korisničko ime već postoji.",
+      ];
     }
   }
   if (Object.keys(duplicateErrors).length) {

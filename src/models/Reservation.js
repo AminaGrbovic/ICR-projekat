@@ -6,10 +6,10 @@ const reservationSchema = new mongoose.Schema(
   {
     _id: Number,
     rezervacija_id: Number,
-    datum: Date,
-    vlasnik_id: Number,
-    veterinar_id: Number,
-    ljubimac_id: Number,
+    datum: { type: Date, required: true },
+    vlasnik_id: { type: Number, required: true, min: 1 },
+    veterinar_id: { type: Number, required: true, min: 1 },
+    ljubimac_id: { type: Number, required: true, min: 1 },
   },
   {
     timestamps: false,

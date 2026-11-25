@@ -2,13 +2,15 @@
 function requiredString(body, field, errors, options = {}) {
   const value = body[field];
   if (value === undefined || value === null || value === "") {
-    errors[field] = [`The ${field} field is required.`];
+    errors[field] = ["Ovo polje je obavezno."];
   } else if (typeof value !== "string") {
-    errors[field] = [`The ${field} must be a string.`];
-  } else if (options.max && value.length > options.max) {
-    errors[field] = [`The ${field} must not be greater than ${options.max} characters.`];
+    errors[field] = ["Vrijednost mora biti tekstualna."];
+  } else if (value.trim().length === 0) {
+    errors[field] = ["Ovo polje ne može sadržavati samo razmake."];
+  } else if (options.max && value.trim().length > options.max) {
+    errors[field] = [`Polje smije imati najviše ${options.max} znakova.`];
   } else if (options.min && value.length < options.min) {
-    errors[field] = [`The ${field} must be at least ${options.min} characters.`];
+    errors[field] = [`Lozinka mora imati najmanje ${options.min} znakova.`];
   }
 }
 
@@ -23,7 +25,7 @@ function registerOwner(body) {
     body.email.length > 0 &&
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)
   ) {
-    errors.email = ["The email must be a valid email address."];
+    errors.email = ["Unesite ispravnu email adresu."];
   }
   requiredString(body, "password", errors, { min: 6 });
   return errors;
@@ -43,9 +45,11 @@ function updateOwner(body) {
       continue;
     }
     if (typeof body[field] !== "string") {
-      errors[field] = [`The ${field} must be a string.`];
-    } else if (body[field].length > 255) {
-      errors[field] = [`The ${field} must not be greater than 255 characters.`];
+      errors[field] = ["Vrijednost mora biti tekstualna."];
+    } else if (body[field].trim().length === 0) {
+      errors[field] = ["Ovo polje ne može sadržavati samo razmake."];
+    } else if (body[field].trim().length > 255) {
+      errors[field] = ["Polje smije imati najviše 255 znakova."];
     }
   }
   if (
@@ -53,7 +57,7 @@ function updateOwner(body) {
     body.email.length > 0 &&
     !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(body.email)
   ) {
-    errors.email = ["The email must be a valid email address."];
+    errors.email = ["Unesite ispravnu email adresu."];
   }
   if (Object.hasOwn(body, "password")) {
     requiredString(body, "password", errors, { min: 6 });
