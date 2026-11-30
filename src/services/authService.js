@@ -81,4 +81,18 @@ async function login(credentials) {
   return null;
 }
 
-export default { registerOwner, login };
+async function changePassword(ownerId, data) {
+  assertDatabaseReady();
+  const owner = await Owner.findOne({ _id: ownerId, status: 1 }).select("+password");
+  if (!owner) {
+    throw new errors.AppError(404, "Nalog nije pronađen.");
+  }
+  const matches = await passwordMatches(data.current_password, owner.password);
+  if (!matches) {
+    throw new errors.AppError(403, "Trenutna lozinka nije ispravna.");
+  }
+  owner.password = await bcrypt.hash(data.new_password, 10);
+  await owner.save();
+}
+
+export default { registerOwner, login, changePassword };

@@ -3,6 +3,8 @@ const excluded = new Set([
   "current_password",
   "password",
   "password_confirmation",
+  "new_password",
+  "confirm_password",
 ]);
 
 function trim(value, key) {

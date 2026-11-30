@@ -6,14 +6,28 @@ import swaggerSpec from "./config/swagger.js";
 import trimStrings from "./middleware/trimStrings.js";
 import cors from "./middleware/cors.js";
 import api from "./routes/api.js";
+import helmet from "helmet";
 
 dotenv.config();
 
 const app = express();
 
 app.use(cors);
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" },
+  contentSecurityPolicy: {
+    directives: {
+      defaultSrc: ["'self'"],
+      scriptSrc: ["'self'", "'unsafe-inline'"],
+      styleSrc: ["'self'", "'unsafe-inline'"],
+      imgSrc: ["'self'", "data:", "https:"],
+      fontSrc: ["'self'", "https:", "data:"],
+      frameAncestors: ["'none'"],
+    },
+  },
+}));
+app.use(express.json({ limit: "50kb" }));
+app.use(express.urlencoded({ extended: true, limit: "50kb" }));
 app.use(trimStrings);
 app.use(
   "/api",
@@ -42,6 +56,9 @@ app.use((_req, res) => {
 app.use((error, _req, res, next) => {
   if (res.headersSent) {
     return next(error);
+  }
+  if (error.type === "entity.too.large") {
+    return res.status(413).json({ message: "Tijelo zahtjeva je preveliko." });
   }
   if (error.status === 422 && error.details) {
     return res.status(422).json({ message: error.message, errors: error.details });

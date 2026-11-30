@@ -71,7 +71,7 @@ export default function App() {
     localStorage.setItem("vet-token", result.token);
     localStorage.setItem("vet-session", JSON.stringify(value));
     setSession(value);
-    notify(`Welcome${user?.ime ? `, ${user.ime}` : ""}!`);
+    notify(`Dobrodošli${user?.ime ? `, ${user.ime}` : ""}!`);
     navigate("/dashboard");
   };
   const signOut = () => {

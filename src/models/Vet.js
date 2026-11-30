@@ -8,7 +8,11 @@ const vetSchema = new mongoose.Schema(
     veterinar_id: Number,
     ime: { type: String, trim: true, maxlength: 255 },
     prezime: { type: String, trim: true, maxlength: 255 },
-    specijalizacija: { type: String, trim: true, maxlength: 255 },
+    specijalizacija: {
+      type: String,
+      trim: true,
+      maxlength: 255,
+    },
     kontakt: { type: String, trim: true, maxlength: 255 },
     status: Number,
   },

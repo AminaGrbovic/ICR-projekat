@@ -40,9 +40,9 @@ export default function DetailDialog({ title, record, onClose }) {
   const fields = Object.entries(record || {}).filter(([key]) => !["_id", "__v", "password"].includes(key));
   return createPortal(<div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section className="modal-card detail-modal" role="dialog" aria-modal="true" aria-labelledby="detail-title">
-      <div className="modal-heading"><div><span className="section-kicker">RECORD DETAILS</span><h2 id="detail-title">{title}</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><X size={19} /></button></div>
+      <div className="modal-heading"><div><span className="section-kicker">DETALJI ZAPISA</span><h2 id="detail-title">{title}</h2></div><button className="icon-button" onClick={onClose} aria-label="Zatvori"><X size={19} /></button></div>
       <dl className="detail-list">{fields.map(([key, value]) => <div key={key}><dt>{nice(key)}</dt><dd>{format(key, value)}</dd></div>)}</dl>
-      <div className="modal-actions"><button className="button primary" onClick={onClose}>Done</button></div>
+      <div className="modal-actions"><button className="button primary" onClick={onClose}>Zatvori</button></div>
     </section>
   </div>, document.body);
 }

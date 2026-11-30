@@ -5,10 +5,43 @@ import Vet from "../models/Vet.js";
 import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
+import reservationConfig from "../config/reservation.js";
 
 const { assertDatabaseReady, AppError, notFound } = errors;
 const { idFromParam } = ids;
 const { createRecord } = shared;
+
+function localAppointmentParts(date) {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: reservationConfig.timezone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+  return {
+    date: `${values.year}-${values.month}-${values.day}`,
+    minutes: Number(values.hour) * 60 + Number(values.minute),
+  };
+}
+
+function validateAppointmentDate(date) {
+  if (Number.isNaN(date.getTime())) throw new AppError(422, "Datum i vrijeme nisu u ispravnom formatu.");
+  if (date.getTime() <= Date.now()) throw new AppError(422, "Nije moguće rezervisati termin u prošlosti.");
+  const local = localAppointmentParts(date);
+  const [startHour, startMinute] = reservationConfig.workdayStart.split(":").map(Number);
+  const [endHour, endMinute] = reservationConfig.workdayEnd.split(":").map(Number);
+  const start = startHour * 60 + startMinute;
+  const end = endHour * 60 + endMinute;
+  if (local.minutes < start || local.minutes >= end
+      || local.minutes % reservationConfig.durationMinutes !== 0
+      || local.minutes + reservationConfig.durationMinutes > end) {
+    throw new AppError(422, "Termin mora biti u radnom vremenu na 30-minutnim slotovima.");
+  }
+}
 
 async function getAll(auth) {
   assertDatabaseReady();
@@ -52,12 +85,31 @@ async function create(data, auth) {
   }
 
   const date = new Date(data.datum);
-  const occupied = await Reservation.exists({
+  validateAppointmentDate(date);
+  const end = new Date(date.getTime() + reservationConfig.durationMinutes * 60000);
+  const vetCandidates = await Reservation.find({
     veterinar_id: vet.veterinar_id,
-    datum: date,
+    datum: {
+      $gte: new Date(date.getTime() - reservationConfig.durationMinutes * 60000),
+      $lt: end,
+    },
   });
-  if (occupied) {
-    throw new AppError(422, "Veterinar već ima rezervaciju u tom terminu.");
+  const vetConflict = vetCandidates.find((item) => date.getTime() < item.datum.getTime() + reservationConfig.durationMinutes * 60000
+    && item.datum.getTime() < end.getTime());
+  if (vetConflict) {
+    throw new AppError(409, "Odabrani veterinar je već zauzet u ovom terminu. Odaberite drugog veterinara ili drugi termin.");
+  }
+  const petCandidates = await Reservation.find({
+    ljubimac_id: pet.ljubimac_id,
+    datum: {
+      $gte: new Date(date.getTime() - reservationConfig.durationMinutes * 60000),
+      $lt: end,
+    },
+  });
+  const petConflict = petCandidates.find((item) => date.getTime() < item.datum.getTime() + reservationConfig.durationMinutes * 60000
+    && item.datum.getTime() < end.getTime());
+  if (petConflict) {
+    throw new AppError(409, "Ovaj ljubimac već ima preklapajući termin. Odaberite drugo vrijeme.");
   }
 
   const reservation = await createRecord(
@@ -95,4 +147,27 @@ async function remove(value, auth) {
   await reservation.deleteOne();
 }
 
-export default { getAll, create, remove };
+async function availability(vetId, dateValue, auth) {
+  assertDatabaseReady();
+  if (!Number.isSafeInteger(vetId) || vetId <= 0
+      || !/^\d{4}-\d{2}-\d{2}$/.test(dateValue)) {
+    throw new AppError(422, "Neispravni parametri dostupnosti.");
+  }
+  const vet = await Vet.findOne({ _id: vetId, status: 1 });
+  if (!vet) throw new AppError(404, "Veterinar nije pronađen.");
+  const [year, month, day] = dateValue.split("-").map(Number);
+  const start = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+  const end = new Date(start.getTime() + 24 * 60 * 60 * 1000);
+  const reservations = await Reservation.find({
+    veterinar_id: vet.veterinar_id,
+    datum: { $gte: start, $lt: end },
+  }).select("datum");
+  const occupied = reservations.map((item) => item.datum.toISOString());
+  return {
+    veterinar_id: vetId,
+    datum: dateValue,
+    zauzeti_termini: occupied,
+  };
+}
+
+export default { getAll, create, remove, availability };
