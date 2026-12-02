@@ -8,7 +8,7 @@ function createReservation(body) {
     if (Number.isNaN(time)) {
       errors.datum = ["Datum i vrijeme nisu u ispravnom formatu."];
     } else if (time < Date.now()) {
-      errors.datum = ["Datum rezervacije ne može biti u prošlosti."];
+      errors.datum = ["Nije moguće rezervisati termin u prošlosti."];
     }
   }
   for (const field of ["veterinar_id", "ljubimac_id"]) {

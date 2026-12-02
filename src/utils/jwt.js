@@ -11,11 +11,11 @@ function secret() {
 }
 
 function createToken(id, role) {
-  return jwt.sign({ role }, secret(), { subject: String(id), expiresIn: "60m" });
+  return jwt.sign({ role }, secret(), { subject: String(id), expiresIn: "60m", algorithm: "HS256" });
 }
 
 function verifyToken(token) {
-  return jwt.verify(token, secret());
+  return jwt.verify(token, secret(), { algorithms: ["HS256"] });
 }
 
 export default { createToken, verifyToken };

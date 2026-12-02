@@ -18,7 +18,7 @@ const petSchema = new mongoose.Schema(
         message: "Datum rođenja mora biti u formatu YYYY-MM-DD.",
       },
     },
-    tezina: { type: Number, min: [0, "Težina ne može biti negativna."] },
+    tezina: { type: Number, min: [0.01, "Težina mora biti broj veći od nule."] },
     vlasnik_id: { type: Number, required: true, min: 1 },
     status: Number,
   },

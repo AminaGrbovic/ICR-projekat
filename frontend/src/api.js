@@ -41,6 +41,7 @@ export const api = {
     list: () => request("get", "/owners"),
     me: () => request("get", "/owners/me"),
     updateMe: (data) => request("put", "/owners/me", data),
+    changePassword: (data) => request("put", "/owners/me/password", data),
     get: (id) => request("get", `/owners/${id}`),
     update: (id, data) => request("put", `/owners/${id}`, data),
     remove: (id) => request("delete", `/owners/${id}`),
@@ -49,6 +50,7 @@ export const api = {
   vets: resource("/vets"),
   reservations: {
     list: () => request("get", "/reservations"),
+    availability: (veterinarId, datum) => request("get", `/reservations/availability?veterinar_id=${encodeURIComponent(veterinarId)}&datum=${encodeURIComponent(datum)}`),
     create: (data) => request("post", "/reservations", data),
     remove: (id) => request("delete", `/reservations/${id}`),
   },

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Save, UserRound } from "lucide-react";
+import { Save, UserRound, KeyRound } from "lucide-react";
 import api, { getApiError } from "../api.js";
 import LoadingState from "../components/LoadingState.jsx";
+import { handleFormEnter } from "../utils/keyboardNavigation.js";
 
 const fields = [
   ["ime", "Ime"], ["prezime", "Prezime"], ["adresa", "Adresa"],
@@ -14,6 +15,9 @@ export default function ProfilePage({ toast }) {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [passwordValues, setPasswordValues] = useState({ current_password: "", new_password: "", confirm_password: "" });
+  const [passwordError, setPasswordError] = useState("");
+  const [passwordBusy, setPasswordBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -30,10 +34,9 @@ export default function ProfilePage({ toast }) {
     setBusy(true);
     try {
       const payload = Object.fromEntries(Object.entries(values).filter(([, value]) => value !== ""));
-      if (values.password) payload.password = values.password;
       const updated = await api.owners.updateMe(payload);
-      setValues((current) => ({ ...current, ...Object.fromEntries(fields.map(([key]) => [key, updated[key] ?? ""])), password: "" }));
-      toast("Your profile was updated.");
+      setValues((current) => ({ ...current, ...Object.fromEntries(fields.map(([key]) => [key, updated[key] ?? ""])) }));
+      toast("Vaš profil je uspešno ažuriran.");
     } catch (requestError) {
       const message = getApiError(requestError);
       setError(message);
@@ -43,16 +46,59 @@ export default function ProfilePage({ toast }) {
     }
   };
 
+  const changePassword = async (event) => {
+    event.preventDefault();
+    setPasswordError("");
+    if (!passwordValues.current_password) {
+      setPasswordError("Unesite trenutnu lozinku.");
+      return;
+    }
+    if (passwordValues.new_password.length < 8) {
+      setPasswordError("Nova lozinka mora imati najmanje 8 karaktera.");
+      return;
+    }
+    if (passwordValues.new_password !== passwordValues.confirm_password) {
+      setPasswordError("Potvrda lozinke mora biti identična novoj lozinci.");
+      return;
+    }
+    if (passwordValues.new_password === passwordValues.current_password) {
+      setPasswordError("Nova lozinka mora biti različita od trenutne lozinke.");
+      return;
+    }
+    setPasswordBusy(true);
+    try {
+      await api.owners.changePassword(passwordValues);
+      setPasswordValues({ current_password: "", new_password: "", confirm_password: "" });
+      toast("Lozinka je promenjena. Prijavite se ponovo.");
+      window.setTimeout(() => window.location.assign("/"), 700);
+    } catch (requestError) {
+      const message = getApiError(requestError);
+      setPasswordError(message);
+      toast(message, "error");
+    } finally {
+      setPasswordBusy(false);
+    }
+  };
+
   return <section className="profile-page">
     <div className="page-heading"><div><div className="eyebrow"><span className="eyebrow-dot" /> PODEŠAVANJA NALOGA</div><h1>Moj profil</h1><p>Ažurirajte svoje kontakt podatke kako bi briga o vašem ljubimcu bila jednostavnija.</p></div></div>
     {loading ? <section className="panel profile-card"><LoadingState label="Učitavam profil…" /></section> : <section className="panel profile-card">
       <div className="profile-card-heading"><div className="metric-icon rose"><UserRound size={20} /></div><div><h2>Lični podaci</h2><p>Vaši podaci su vidljivi samo vašoj ambulanti.</p></div></div>
       {error && <div className="inline-error" role="alert">{error}</div>}
-      <form className="form-stack profile-form" onSubmit={submit}>
-        <div className="profile-fields">{fields.map(([name, label]) => <label key={name}>{label}<input name={name} type={name === "email" ? "email" : "text"} value={values[name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))} maxLength={255} /></label>)}
-          <label>Nova lozinka (opciono)<input name="password" type="password" minLength={6} value={values.password || ""} onChange={(event) => setValues((current) => ({ ...current, password: event.target.value }))} placeholder="Ostavite prazno da zadržite postojeću lozinku" /></label>
+      <form className="form-stack profile-form" onSubmit={submit} onKeyDown={handleFormEnter}>
+        <div className="profile-fields">{fields.map(([name, label]) => <label key={name}>{label}{name === "tel" ? <input name={name} type="text" value={values[name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))} maxLength={10} /> : <input name={name} type={name === "email" ? "email" : "text"} value={values[name] ?? ""} onChange={(event) => setValues((current) => ({ ...current, [name]: event.target.value }))} maxLength={255} />}</label>)}
         </div>
         <div className="profile-actions"><span>Izmene se čuvaju na vašem PAWS nalogu.</span><button className="button primary" disabled={busy}><Save size={16} /> {busy ? "Čuvanje…" : "Sačuvaj profil"}</button></div>
+      </form>
+      <form className="form-stack password-form" onSubmit={changePassword} onKeyDown={handleFormEnter}>
+        <div className="profile-card-heading"><div className="metric-icon rose"><KeyRound size={20} /></div><div><h2>Promena lozinke</h2><p>Lozinku možete promeniti samo za svoj nalog.</p></div></div>
+        {passwordError && <div className="inline-error" role="alert">{passwordError}</div>}
+        <div className="profile-fields">
+          <label>Trenutna lozinka<input name="current_password" type="password" autoComplete="current-password" value={passwordValues.current_password} onChange={(event) => setPasswordValues((current) => ({ ...current, current_password: event.target.value }))} required /></label>
+          <label>Nova lozinka<input name="new_password" type="password" autoComplete="new-password" minLength={8} value={passwordValues.new_password} onChange={(event) => setPasswordValues((current) => ({ ...current, new_password: event.target.value }))} required /></label>
+          <label>Potvrdi novu lozinku<input name="confirm_password" type="password" autoComplete="new-password" minLength={8} value={passwordValues.confirm_password} onChange={(event) => setPasswordValues((current) => ({ ...current, confirm_password: event.target.value }))} required /></label>
+        </div>
+        <div className="profile-actions"><span>Nova lozinka mora imati najmanje 8 karaktera.</span><button className="button primary" disabled={passwordBusy}><KeyRound size={16} /> {passwordBusy ? "Čuvanje…" : "Promeni lozinku"}</button></div>
       </form>
     </section>}
   </section>;

@@ -99,10 +99,18 @@ function createPet(body) {
   const errors = {};
   requiredString(body, "ime", errors, "Ime ljubimca", { max: 255 });
   requiredString(body, "vrsta", errors, "Vrsta", { max: 255 });
-  optionalString(body, "rasa", errors, "Rasa", { max: 255 });
-  optionalString(body, "pol", errors, "Pol", { max: 50 });
-  optionalDate(body, "datum_rodjenja", errors, "Datum rođenja", { notFuture: true });
-  optionalNumber(body, "tezina", errors, "Težina", { positive: true });
+  requiredString(body, "rasa", errors, "Rasa", { max: 255 });
+  requiredString(body, "pol", errors, "Pol", { max: 50 });
+  if (!Object.hasOwn(body, "datum_rodjenja") || body.datum_rodjenja === null || body.datum_rodjenja === "") {
+    errors.datum_rodjenja = ["Ovo polje je obavezno."];
+  } else {
+    optionalDate(body, "datum_rodjenja", errors, "Datum rođenja", { notFuture: true });
+  }
+  if (!Object.hasOwn(body, "tezina") || body.tezina === null || body.tezina === "") {
+    errors.tezina = ["Ovo polje je obavezno."];
+  } else {
+    optionalNumber(body, "tezina", errors, "Težina", { positive: true });
+  }
   if (Object.hasOwn(body, "vlasnik_id")) {
     optionalInteger(body, "vlasnik_id", errors, "Vlasnik");
   }
@@ -126,6 +134,11 @@ function createVet(body) {
   requiredString(body, "ime", errors, "Ime", { max: 255 });
   requiredString(body, "prezime", errors, "Prezime", { max: 255 });
   requiredString(body, "specijalizacija", errors, "Specijalizacija", { max: 255 });
+  if (typeof body.specijalizacija === "string"
+      && body.specijalizacija.trim()
+      && !["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"].includes(body.specijalizacija.trim())) {
+    errors.specijalizacija = ["Odaberite jednu od ponuđenih specijalizacija."];
+  }
   requiredString(body, "kontakt", errors, "Kontakt", { max: 255 });
   return errors;
 }
@@ -135,6 +148,11 @@ function updateVet(body) {
   if (Object.hasOwn(body, "ime")) requiredString(body, "ime", errors, "Ime", { max: 255 });
   if (Object.hasOwn(body, "prezime")) requiredString(body, "prezime", errors, "Prezime", { max: 255 });
   if (Object.hasOwn(body, "specijalizacija")) requiredString(body, "specijalizacija", errors, "Specijalizacija", { max: 255 });
+  if (Object.hasOwn(body, "specijalizacija") && typeof body.specijalizacija === "string"
+      && body.specijalizacija.trim()
+      && !["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"].includes(body.specijalizacija.trim())) {
+    errors.specijalizacija = ["Odaberite jednu od ponuđenih specijalizacija."];
+  }
   if (Object.hasOwn(body, "kontakt")) requiredString(body, "kontakt", errors, "Kontakt", { max: 255 });
   return errors;
 }

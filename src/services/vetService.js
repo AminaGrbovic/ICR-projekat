@@ -2,12 +2,14 @@ import Vet from "../models/Vet.js";
 import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
+import Reservation from "../models/Reservation.js";
 
-const { assertDatabaseReady, notFound, validationError } = errors;
+const { assertDatabaseReady, AppError, notFound, validationError } = errors;
 const { idFromParam } = ids;
 const { createRecord, pick } = shared;
 
 const fields = ["ime", "prezime", "specijalizacija", "kontakt"];
+const allowedSpecializations = ["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"];
 
 async function getAll() {
   assertDatabaseReady();
@@ -35,6 +37,9 @@ async function create(data) {
     if (typeof data[field] !== "string" || data[field].trim() === "") {
       fieldErrors[field] = ["Ovo polje je obavezno."];
     }
+    if (!allowedSpecializations.includes(String(data.specijalizacija).trim())) {
+      fieldErrors.specijalizacija = ["Odaberite jednu od ponuđenih specijalizacija."];
+    }
   }
   if (Object.keys(fieldErrors).length) throw validationError(fieldErrors);
   return createRecord(Vet, "vets", "veterinar_id", {
@@ -55,6 +60,11 @@ async function update(value, data) {
     if (typeof value !== "string" || value.trim() === "") {
       fieldErrors[field] = ["Ovo polje ne može biti prazno."];
     }
+    if (Object.hasOwn(values, "specijalizacija")
+        && values.specijalizacija !== vet.specijalizacija
+        && !allowedSpecializations.includes(String(values.specijalizacija).trim())) {
+      fieldErrors.specijalizacija = ["Odaberite jednu od ponuđenih specijalizacija."];
+    }
   }
   if (Object.keys(fieldErrors).length) throw validationError(fieldErrors);
   Object.assign(vet, values);
@@ -67,6 +77,9 @@ async function remove(value) {
   const vet = await findActive(value);
   if (!vet) {
     throw notFound("Vet not found");
+  }
+  if (await Reservation.exists({ veterinar_id: vet.veterinar_id })) {
+    throw new AppError(409, "Veterinar ne može biti obrisan jer ima aktivne rezervacije.");
   }
   vet.status = 0;
   await vet.save();

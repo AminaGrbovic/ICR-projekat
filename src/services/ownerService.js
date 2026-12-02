@@ -47,7 +47,10 @@ async function update(value, data) {
     throw notFound("Owner not found");
   }
 
-  const values = pick(data, fields);
+  if (["password", "passwordHash", "hash", "salt", "password_hash"].some((field) => Object.hasOwn(data, field))) {
+    throw new errors.AppError(403, "Administrator ne može mijenjati lozinku postojećeg korisnika.");
+  }
+  const values = pick(data, fields.filter((field) => field !== "password"));
   if (values.email) {
     values.email = values.email.toLowerCase();
   }
@@ -89,12 +92,12 @@ async function remove(value) {
   if (!owner) {
     throw notFound("Owner not found");
   }
+  const pets = await Pet.find({ vlasnik_id: owner.vlasnik_id, status: 1 }).select("_id");
+  if (pets.length) {
+    throw new errors.AppError(409, "Vlasnik ne može biti obrisan jer ima povezane ljubimce.");
+  }
   owner.status = 0;
   await owner.save();
-  await Pet.updateMany(
-    { vlasnik_id: owner.vlasnik_id, status: 1 },
-    { $set: { status: 0 } }
-  );
 }
 
 export default { getAll, getById, update, remove };

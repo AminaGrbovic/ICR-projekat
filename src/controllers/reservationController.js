@@ -15,4 +15,10 @@ async function remove(req, res) {
   res.json({ message: "Rezervacija je obrisana." });
 }
 
-export default { getAll, create, remove };
+async function availability(req, res) {
+  const vetId = Number(req.query.veterinar_id);
+  const date = typeof req.query.datum === "string" ? req.query.datum : "";
+  res.json(await reservationService.availability(vetId, date, req.auth));
+}
+
+export default { getAll, create, remove, availability };

@@ -19,6 +19,9 @@ function registerOwner(body) {
   for (const field of ["ime", "prezime", "adresa", "tel", "username"]) {
     requiredString(body, field, errors, { max: 255 });
   }
+  if (typeof body.tel === "string" && body.tel.trim().length > 10) {
+    errors.tel = ["Broj telefona može sadržati najviše 10 karaktera."];
+  }
   requiredString(body, "email", errors, { max: 255 });
   if (
     typeof body.email === "string" &&
@@ -27,7 +30,7 @@ function registerOwner(body) {
   ) {
     errors.email = ["Unesite ispravnu email adresu."];
   }
-  requiredString(body, "password", errors, { min: 6 });
+  requiredString(body, "password", errors, { min: 8 });
   return errors;
 }
 
@@ -44,6 +47,13 @@ function updateOwner(body) {
     if (!Object.hasOwn(body, field)) {
       continue;
     }
+    if (Object.hasOwn(body, "tel")) {
+      if (typeof body.tel !== "string") {
+        errors.tel = ["Vrijednost mora biti tekstualna."];
+      } else if (body.tel.trim().length > 10) {
+        errors.tel = ["Broj telefona može sadržati najviše 10 karaktera."];
+      }
+    }
     if (typeof body[field] !== "string") {
       errors[field] = ["Vrijednost mora biti tekstualna."];
     } else if (body[field].trim().length === 0) {
@@ -59,10 +69,23 @@ function updateOwner(body) {
   ) {
     errors.email = ["Unesite ispravnu email adresu."];
   }
-  if (Object.hasOwn(body, "password")) {
-    requiredString(body, "password", errors, { min: 6 });
+  return errors;
+}
+
+function changePassword(body) {
+  const errors = {};
+  requiredString(body, "current_password", errors, { max: 255 });
+  requiredString(body, "new_password", errors, { min: 8, max: 255 });
+  requiredString(body, "confirm_password", errors, { min: 8, max: 255 });
+  if (typeof body.new_password === "string" && typeof body.confirm_password === "string"
+      && body.new_password !== body.confirm_password) {
+    errors.confirm_password = ["Potvrda lozinke mora biti identična novoj lozinci."];
+  }
+  if (typeof body.current_password === "string" && typeof body.new_password === "string"
+      && body.current_password === body.new_password) {
+    errors.new_password = ["Nova lozinka mora biti različita od trenutne lozinke."];
   }
   return errors;
 }
 
-export default { registerOwner, login, updateOwner };
+export default { registerOwner, login, updateOwner, changePassword };

@@ -43,6 +43,8 @@ reservationSchema.virtual("vet", {
   justOne: true,
 });
 
+reservationSchema.index({ veterinar_id: 1, datum: 1 }, { unique: true });
+
 export default
   mongoose.models.Reservation ||
   mongoose.model("Reservation", reservationSchema, "reservations");

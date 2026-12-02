@@ -3,8 +3,8 @@ import { Activity, ArrowUpRight, CalendarDays, Heart, PawPrint, Stethoscope, Use
 import { Link } from "react-router-dom";
 import api, { getApiError } from "../api.js";
 
-const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const displayDate = (value) => value ? dateLabel.format(new Date(value)) : "Date not set";
+const dateLabel = new Intl.DateTimeFormat("sr-Latn", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const displayDate = (value) => value ? dateLabel.format(new Date(value)) : "Datum nije podešen";
 
 export default function Dashboard({ session }) {
   const [summary, setSummary] = useState({ health: null, welcome: "", vets: 0, pets: [], reservations: [], owners: 0 });
@@ -39,8 +39,8 @@ export default function Dashboard({ session }) {
 
   return <div className="dashboard-page">
     <section className="welcome-banner">
-      <div><div className="eyebrow"><Heart size={14} fill="currentColor" /> YOUR CARE SPACE</div><h1>{session.role === "admin" ? "A lovely day to care." : `Welcome${session.user?.ime ? `, ${session.user.ime}` : " back"}.`}</h1><p>{session.role === "admin" ? "Here's what's happening at your clinic today." : "Your pet's wellbeing is in good hands."}</p></div>
-      <div className="banner-illustration"><PawPrint size={94} strokeWidth={1} /><span className="sparkle sparkle-a">✦</span><span className="sparkle sparkle-b">✧</span></div>
+      <div><div className="eyebrow"><Heart size={14} fill="currentColor" /> VAŠ PAWS PROSTOR</div><h1>{session.role === "admin" ? "Dobar dan za brigu." : `Dobrodošli${session.user?.ime ? `, ${session.user.ime}` : " nazad"}.`}</h1><p>{session.role === "admin" ? "Pregledajte stanje i aktivnosti svoje ambulante." : "Zdravlje i dobrobit vašeg ljubimca na jednom mestu."}</p></div>
+      <div className="banner-illustration"><PawPrint size={94} strokeWidth={1} /><span className="sparkle sparkle-a" /><span className="sparkle sparkle-b" /></div>
     </section>
     {error && <div className="inline-error" role="alert"><strong>Kontrolna tabla nije učitana:</strong> {error} Proverite da li je server dostupan.</div>}
     <section className="metric-grid">
@@ -60,6 +60,6 @@ export default function Dashboard({ session }) {
         </div>
       </article>
     </section>
-    <div className="connection-line"><span className={`connection-indicator ${summary.health?.status === "ok" ? "online" : ""}`} /> {summary.health?.status === "ok" ? "Clinic API is connected" : loading ? "Checking clinic connection…" : "Clinic API connection unavailable"} <span className="connection-separator">·</span> {summary.welcome || "PAWS clinic portal"}</div>
+    <div className="connection-line"><span className={`connection-indicator ${summary.health?.status === "ok" ? "online" : ""}`} /> {summary.health?.status === "ok" ? "PAWS server je povezan" : loading ? "Proveravam vezu sa serverom…" : "Veza sa serverom trenutno nije dostupna"} <span className="connection-separator">·</span> {summary.welcome || "PAWS portal ambulante"}</div>
   </div>;
 }

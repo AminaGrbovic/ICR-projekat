@@ -9,6 +9,7 @@ import asyncHandler from "../utils/asyncHandler.js";
 const router = express.Router();
 router.use(authenticate, authorize("owner", "admin"));
 router.get("/", asyncHandler(controller.getAll));
+router.get("/availability", asyncHandler(controller.availability));
 router.post(
   "/",
   authorize("owner", "admin"),

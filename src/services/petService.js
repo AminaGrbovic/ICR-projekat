@@ -3,6 +3,7 @@ import Pet from "../models/Pet.js";
 import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
+import Reservation from "../models/Reservation.js";
 
 const { assertDatabaseReady, AppError, notFound } = errors;
 const { idFromParam } = ids;
@@ -10,7 +11,7 @@ const { createRecord, pick } = shared;
 
 function validatePetValues(values, isCreate) {
   const required = isCreate
-    ? ["ime", "vrsta"]
+    ? ["ime", "vrsta", "rasa", "pol", "datum_rodjenja", "tezina"]
     : [];
   const fieldErrors = {};
   for (const field of required) {
@@ -107,6 +108,9 @@ async function remove(value, auth) {
     throw notFound("Pet not found");
   }
   checkOwnership(pet, auth);
+  if (await Reservation.exists({ ljubimac_id: pet.ljubimac_id })) {
+    throw new AppError(409, "Ljubimac ne može biti obrisan jer ima rezervacije.");
+  }
   pet.status = 0;
   await pet.save();
 }
