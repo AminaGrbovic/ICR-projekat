@@ -31,7 +31,13 @@ const resource = (path) => ({
 });
 
 export const api = {
-  welcome: () => axios.get("/backend-welcome").then(({ data }) => data),
+  // welcome: () => axios.get("/backend-welcome").then(({ data }) => data),
+  welcome: () =>
+  axios.get(
+    /^https?:\/\//i.test(apiBaseUrl)
+      ? apiBaseUrl.replace(/\/api$/, "") + "/"
+      : "/backend-welcome"
+  ).then(({ data }) => data),
   health: () => request("get", "/health"),
   register: (data) => request("post", "/owners/register", data),
   login: (data) => request("post", "/login", data),
