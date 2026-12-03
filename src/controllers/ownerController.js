@@ -1,4 +1,9 @@
+import authService from "../services/authService.js";
 import ownerService from "../services/ownerService.js";
+
+async function create(req, res) {
+  res.status(201).json(await authService.createOwner(req.body));
+}
 
 async function getAll(req, res) {
   res.json(await ownerService.getAll());
@@ -25,4 +30,4 @@ async function remove(req, res) {
   res.json({ message: "Owner deleted successfully" });
 }
 
-export default { getAll, getMe, updateMe, getById, update, remove };
+export default { create, getAll, getMe, updateMe, getById, update, remove };

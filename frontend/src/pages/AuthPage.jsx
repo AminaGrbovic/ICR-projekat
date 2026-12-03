@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Heart, PawPrint } from "lucide-react";
 import api, { getApiError } from "../api.js";
 import { handleFormEnter } from "../utils/keyboardNavigation.js";
+import PasswordInput from "../components/PasswordInput.jsx";
 
 const initialForm = { ime: "", prezime: "", adresa: "", tel: "", email: "", username: "", password: "" };
 
@@ -72,7 +73,7 @@ export default function AuthPage({ register = false, onSignIn, toast }) {
             </div>
           </>}
           <label>Korisničko ime<input name="username" value={values.username} onChange={update} required maxLength={register ? 255 : undefined} autoComplete="username" /></label>
-          <label>Lozinka<input name="password" type="password" value={values.password} onChange={update} required minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} /></label>
+          <label>Lozinka<PasswordInput name="password" value={values.password} onChange={update} required minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} /></label>
           <button className="button primary wide auth-submit" disabled={busy}>{busy ? "Sačekajte…" : register ? "Napravi nalog" : "Prijavi se"} <ArrowRight size={17} /></button>
         </form>
         <div className="auth-switch">{register ? "Već imate nalog?" : "Prvi put ste ovde?"} <Link to={register ? "/login" : "/register"}>{register ? "Prijavite se" : "Registrujte se"}</Link></div>

@@ -9,40 +9,89 @@ const { assertDatabaseReady, AppError, notFound } = errors;
 const { idFromParam } = ids;
 const { createRecord, pick } = shared;
 
+
 function validatePetValues(values, isCreate) {
-  const required = isCreate
-    ? ["ime", "vrsta", "rasa", "pol", "datum_rodjenja", "tezina"]
+  const requiredStrings = isCreate
+    ? ["ime", "vrsta", "rasa", "pol", "datum_rodjenja"]
     : [];
+
   const fieldErrors = {};
-  for (const field of required) {
-    if (typeof values[field] !== "string" || values[field].trim() === "") {
+
+  for (const field of requiredStrings) {
+    if (
+      typeof values[field] !== "string" ||
+      values[field].trim() === ""
+    ) {
       fieldErrors[field] = ["Ovo polje je obavezno."];
     }
   }
-  if (values.ime !== undefined && (typeof values.ime !== "string" || values.ime.trim() === "")) {
+
+  if (
+    values.ime !== undefined &&
+    (typeof values.ime !== "string" || values.ime.trim() === "")
+  ) {
     fieldErrors.ime = ["Ime ljubimca ne može biti prazno."];
   }
-  if (values.vrsta !== undefined && (typeof values.vrsta !== "string" || values.vrsta.trim() === "")) {
+
+  if (
+    values.vrsta !== undefined &&
+    (typeof values.vrsta !== "string" || values.vrsta.trim() === "")
+  ) {
     fieldErrors.vrsta = ["Vrsta ne može biti prazna."];
   }
-  if (values.tezina !== undefined && (!Number.isFinite(Number(values.tezina)) || Number(values.tezina) <= 0)) {
-    fieldErrors.tezina = ["Težina mora biti broj veći od nule."];
+
+  // Posebna validacija težine
+  if (isCreate || Object.hasOwn(values, "tezina")) {
+    const weight = values.tezina;
+
+    if (
+      weight === undefined ||
+      weight === null ||
+      weight === ""
+    ) {
+      fieldErrors.tezina = ["Ovo polje je obavezno."];
+    } else if (
+      typeof weight !== "number" ||
+      !Number.isFinite(weight) ||
+      weight < 0.01
+    ) {
+      fieldErrors.tezina = [
+        "Težina mora biti ispravan broj od najmanje 0.01 kg.",
+      ];
+    }
   }
-  if (values.datum_rodjenja !== undefined && values.datum_rodjenja !== null && values.datum_rodjenja !== "") {
+
+  // Validacija datuma rođenja
+  if (
+    values.datum_rodjenja !== undefined &&
+    values.datum_rodjenja !== null &&
+    values.datum_rodjenja !== ""
+  ) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(values.datum_rodjenja)) {
-      fieldErrors.datum_rodjenja = ["Datum rođenja mora biti u formatu YYYY-MM-DD."];
+      fieldErrors.datum_rodjenja = [
+        "Datum rođenja mora biti u formatu YYYY-MM-DD.",
+      ];
     } else {
       const today = new Date();
-      const todayValue = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+
+      const todayValue =
+        `${today.getFullYear()}-` +
+        `${String(today.getMonth() + 1).padStart(2, "0")}-` +
+        `${String(today.getDate()).padStart(2, "0")}`;
+
       if (values.datum_rodjenja > todayValue) {
-        fieldErrors.datum_rodjenja = ["Datum rođenja ne može biti u budućnosti."];
+        fieldErrors.datum_rodjenja = [
+          "Datum rođenja ne može biti u budućnosti.",
+        ];
       }
     }
   }
+
   if (Object.keys(fieldErrors).length) {
     throw errors.validationError(fieldErrors);
   }
 }
+
 
 const fields = [
   "ime",

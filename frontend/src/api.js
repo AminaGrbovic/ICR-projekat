@@ -45,6 +45,7 @@ export const api = {
   medicines: resource("/medicine"),
   owners: {
     list: () => request("get", "/owners"),
+    create: (data) => request("post", "/owners", data),
     me: () => request("get", "/owners/me"),
     updateMe: (data) => request("put", "/owners/me", data),
     changePassword: (data) => request("put", "/owners/me/password", data),
