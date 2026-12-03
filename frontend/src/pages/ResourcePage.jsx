@@ -7,8 +7,8 @@ import LoadingState from "../components/LoadingState.jsx";
 
 const definitions = {
   owners: {
-    title: "Vlasnici", singular: "vlasnika", addLabel: "", subtitle: "Pregled aktivnih vlasnika ljubimaca i njihovih kontakt podataka.", idKey: "vlasnik_id", icon: Users,
-    resource: api.owners, canCreate: false, canEdit: true, canDelete: true,
+    title: "Vlasnici", singular: "vlasnika", addLabel: "vlasnika", subtitle: "Pregled aktivnih vlasnika ljubimaca i njihovih kontakt podataka.", idKey: "vlasnik_id", icon: Users,
+    resource: api.owners, canCreate: true, canEdit: true, canDelete: true, adminOnly: true,
     columns: [["ime", "Ime"], ["prezime", "Prezime"], ["username", "Korisničko ime"], ["email", "E-pošta"], ["tel", "Telefon"]],
     fields: [
       { name: "ime", label: "Ime", section: "Lični podaci", required: true, maxLength: 255 },
@@ -88,6 +88,12 @@ export default function ResourcePage({ kind, role, toast }) {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const fields = useMemo(() => {
+    if (kind === "owners" && editor?.mode === "create") {
+      return [...spec.fields, {
+        name: "password", label: "Početna lozinka", section: "Nalog", type: "password",
+        required: true, minLength: 8, maxLength: 255, autoComplete: "new-password",
+      }];
+    }
     if (kind !== "pets" || !admin) return spec.fields;
     return [...spec.fields, {
       name: "vlasnik_id", label: "Vlasnik ljubimca", section: "Dodela vlasniku", type: "select", valueType: "number", required: true,
@@ -96,7 +102,7 @@ export default function ResourcePage({ kind, role, toast }) {
       options: [{ value: "", label: owners.length ? "Izaberite vlasnika" : "Nema aktivnih vlasnika" }, ...owners.map((owner) => ({ value: owner.vlasnik_id, label: `${owner.ime} ${owner.prezime} · #${owner.vlasnik_id}` }))],
       hint: owners.length ? "Izaberite aktivnog vlasnika kojem pripada ovaj ljubimac." : "Najpre dodajte vlasnika, pa onda možete da evidentirate ljubimca.",
     }];
-  }, [admin, kind, owners, spec]);
+  }, [admin, editor?.mode, kind, owners, spec]);
 
   const refresh = useCallback(async () => {
     setLoading(true);

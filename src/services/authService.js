@@ -9,7 +9,7 @@ const { assertDatabaseReady, validationError } = errors;
 const { createToken } = jwt;
 const { createRecord } = shared;
 
-async function registerOwner(data) {
+async function createOwnerRecord(data) {
   assertDatabaseReady();
   const errors = {};
   const normalizedEmail = data.email.toLowerCase();
@@ -25,7 +25,7 @@ async function registerOwner(data) {
   }
 
   const password = await bcrypt.hash(data.password, 10);
-  const owner = await createRecord(Owner, "owners", "vlasnik_id", {
+  return createRecord(Owner, "owners", "vlasnik_id", {
     ime: data.ime,
     prezime: data.prezime,
     adresa: data.adresa,
@@ -35,6 +35,10 @@ async function registerOwner(data) {
     password,
     status: 1,
   });
+}
+
+async function registerOwner(data) {
+  const owner = await createOwnerRecord(data);
   return {
     role: "owner",
     owner: {
@@ -45,6 +49,10 @@ async function registerOwner(data) {
     },
     token: createToken(owner.vlasnik_id, "owner"),
   };
+}
+
+async function createOwner(data) {
+  return createOwnerRecord(data);
 }
 
 function passwordMatches(password, hash) {
@@ -95,4 +103,4 @@ async function changePassword(ownerId, data) {
   await owner.save();
 }
 
-export default { registerOwner, login, changePassword };
+export default { registerOwner, createOwner, login, changePassword };

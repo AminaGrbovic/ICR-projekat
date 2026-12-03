@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircle, X } from "lucide-react";
+import PasswordInput from "./PasswordInput.jsx";
 
 export default function FormDialog({ title, description, fields, initial = {}, onClose, onSubmit, submitLabel = "Save changes" }) {
   const [values, setValues] = useState(() => Object.fromEntries(fields.map((field) => [field.name, initial[field.name] ?? ""])));
@@ -11,8 +12,12 @@ export default function FormDialog({ title, description, fields, initial = {}, o
   const today = useMemo(() => new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10), []);
 
   const validateField = (field, value) => {
-    const text = value === null || value === undefined ? "" : String(value).trim();
+    const rawValue = value === null || value === undefined ? "" : String(value);
+    const text = field.type === "password" ? rawValue : rawValue.trim();
     if (field.required && !text) return `Unesite ${field.label.toLocaleLowerCase("sr-Latn")}.`;
+    if (field.minLength && text.length < field.minLength) {
+      return `${field.label} mora imati najmanje ${field.minLength} znakova.`;
+    }
     if (field.type === "date" && text > today) return "Datum rođenja ne može biti u budućnosti.";
     if (field.type === "number" && text && Number(text) <= 0) return "Unesite vrednost veću od nule.";
     if (field.type === "email" && text && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return "Unesite ispravnu adresu e-pošte.";
@@ -36,7 +41,7 @@ export default function FormDialog({ title, description, fields, initial = {}, o
   const handleEnter = (event) => {
     if (event.key !== "Enter") return;
     const control = event.target;
-    if (control.tagName === "TEXTAREA") return;
+    if (control.tagName === "TEXTAREA" || control.tagName === "BUTTON") return;
     event.preventDefault();
     const field = fields.find((item) => item.name === control.name);
     if (field) {
@@ -45,7 +50,13 @@ export default function FormDialog({ title, description, fields, initial = {}, o
       if (message) { control.focus(); return; }
     }
     const controls = Array.from(formRef.current?.querySelectorAll("input, select, textarea, button") || [])
-      .filter((item) => !item.disabled && !item.hidden && item.type !== "hidden" && item.readOnly !== true);
+      .filter((item) =>
+  !item.disabled &&
+  !item.hidden &&
+  item.type !== "hidden" &&
+  item.readOnly !== true &&
+  !item.hasAttribute("data-password-toggle")
+);
     const index = controls.indexOf(control);
     const next = controls[index + 1];
     if (next && next.tagName !== "BUTTON") next.focus();
@@ -96,10 +107,11 @@ export default function FormDialog({ title, description, fields, initial = {}, o
         <div className="dialog-scroll">
           {error && <div className="form-error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
           {sections.map((section) => <section className="field-section" key={section.title}><h3>{section.title}</h3><div className="field-grid">{section.fields.map((field) => {
+            const InputComponent = field.type === "password" ? PasswordInput : "input";
             const initialOptionMissing = field.type === "select" && values[field.name] && !field.options?.some((option) => String(option.value) === String(values[field.name]));
             const options = initialOptionMissing ? [{ value: values[field.name], label: `${values[field.name]} (postojeća vrednost)` }, ...(field.options || [])] : field.options;
             return <label className={`field-control ${field.fullWidth ? "field-full" : ""} ${fieldErrors[field.name] ? "field-invalid" : ""}`} key={field.name} htmlFor={`record-${field.name}`}><span className="field-label">{field.label}{field.required && <i aria-label="obavezno polje">*</i>}{!field.required && <small>opciono</small>}</span>
-            {field.type === "select" ? <select id={`record-${field.name}`} name={field.name} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => ({ ...current, [field.name]: value })); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} required={field.required} disabled={field.disabled}>{options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <input id={`record-${field.name}`} name={field.name} type={field.type || "text"} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => ({ ...current, [field.name]: value })); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} onBlur={(event) => setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, event.target.value) }))} required={field.required} maxLength={field.maxLength} min={field.type === "date" ? undefined : field.min} max={field.type === "date" ? today : field.max} step={field.step} placeholder={field.placeholder || (field.type === "number" ? "Unesite broj" : "Unesite podatak")} autoComplete={field.autoComplete} />}
+            {field.type === "select" ? <select id={`record-${field.name}`} name={field.name} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => ({ ...current, [field.name]: value })); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} required={field.required} disabled={field.disabled}>{options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <InputComponent id={`record-${field.name}`} name={field.name} type={field.type || "text"} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => ({ ...current, [field.name]: value })); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} onBlur={(event) => setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, event.target.value) }))} required={field.required} maxLength={field.maxLength} minLength={field.minLength} min={field.type === "date" ? undefined : field.min} max={field.type === "date" ? today : field.max} step={field.step} placeholder={field.placeholder || (field.type === "number" ? "Unesite broj" : "Unesite podatak")} autoComplete={field.autoComplete} />}
             {field.hint && <span className="field-hint">{field.hint}</span>}
             {fieldErrors[field.name] && <span className="field-error" role="alert">{fieldErrors[field.name]}</span>}
           </label>;

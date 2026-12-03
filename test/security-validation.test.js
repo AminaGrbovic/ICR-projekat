@@ -15,6 +15,16 @@ test("phone accepts 10 characters and rejects 11", () => {
   assert.equal(update.tel[0], "Broj telefona može sadržati najviše 10 karaktera.");
 });
 
+test("owner registration requires an initial password of at least 8 characters", () => {
+  const input = {
+    ime: "A", prezime: "B", adresa: "C", tel: "061123456",
+    username: "a", email: "a@example.com", password: "1234567",
+  };
+  assert.ok(authValidators.registerOwner(input).password);
+  input.password = "12345678";
+  assert.equal(authValidators.registerOwner(input).password, undefined);
+});
+
 test("phone preserves leading zero and accepts flexible text", () => {
   const body = { tel: "061/123-45" };
   const errors = authValidators.updateOwner(body);

@@ -129,6 +129,10 @@ const paths = {
   },
   "/api/owners": {
     get: auth("List active owners (admin only)", "Owners", 200, arrayOf("Owner")),
+    post: auth("Create an owner (admin only)", "Owners", 201, ref("Owner"), {
+      body: "OwnerRegistration",
+      validation: true,
+    }),
   },
   "/api/owners/me": {
     get: auth("Get the authenticated owner's profile", "Owners", 200, ref("Owner")),
@@ -280,10 +284,10 @@ const options = {
             ime: { type: "string", maxLength: 255 },
             prezime: { type: "string", maxLength: 255 },
             adresa: { type: "string", maxLength: 255 },
-            tel: { type: "string", maxLength: 255 },
+            tel: { type: "string", maxLength: 10 },
             email: { type: "string", format: "email", maxLength: 255 },
             username: { type: "string", maxLength: 255 },
-            password: { type: "string", minLength: 6 },
+            password: { type: "string", minLength: 8 },
           },
         },
         Credentials: {
@@ -336,7 +340,6 @@ const options = {
             tel: { type: "string" },
             email: { type: "string", format: "email" },
             username: { type: "string" },
-            password: { type: "string" },
           },
         },
         Owner: {

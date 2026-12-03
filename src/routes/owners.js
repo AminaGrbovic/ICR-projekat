@@ -8,6 +8,12 @@ import validators from "../validators/auth.js";
 
 const router = express.Router();
 router.use(authenticate, authorize("owner", "admin"));
+router.post(
+  "/",
+  authorize("admin"),
+  validate(validators.registerOwner),
+  asyncHandler(controller.create)
+);
 router.get("/", authorize("admin"), asyncHandler(controller.getAll));
 router.get("/me", authorize("owner"), asyncHandler(controller.getMe));
 router.put(

@@ -1042,3 +1042,51 @@ tbody tr:hover { background: #fffafd; }
   .modal-heading p { font-size: 13px; }
   .field-control input, .field-control select { height: 50px; }
 }
+
+/* Prikazivanje i sakrivanje lozinke */
+
+.password-input-wrap {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.password-input-wrap > input {
+  width: 100%;
+  box-sizing: border-box;
+  padding-right: 52px !important;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #A55166;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.password-toggle:hover {
+  background: #F7DAE7;
+  color: #743547;
+}
+
+.password-toggle:focus-visible {
+  outline: 2px solid #A55166;
+  outline-offset: 2px;
+}
+
+.password-toggle svg {
+  flex-shrink: 0;
+}
