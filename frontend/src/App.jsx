@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import { CalendarDays, HeartPulse, LogOut, PawPrint, Pill, Stethoscope, Users, UserRound } from "lucide-react";
 import AuthPage from "./pages/AuthPage.jsx";
@@ -49,7 +49,7 @@ function AppLayout({ session, onLogout, toast, children }) {
       </div>
     </aside>
     <main className="main-panel">
-      <header className="topbar"><div className="mobile-brand"><PawPrint size={20} /> PAWS</div><div className="topbar-meta"><span className="status-dot" /> PAWS ambulanta <span className="topbar-divider">/</span> {session.role === "admin" ? "Administrator" : "Vlasnik"}</div><div className="topbar-user">{session.user?.username}</div></header>
+      <header className="topbar"><div className="mobile-brand"><PawPrint size={20} /> PAWS</div><div className="topbar-meta"><span className="status-dot" /> PAWS ambulanta <span className="topbar-divider">/</span> {session.role === "admin" ? "Administrator" : "Vlasnik"}</div><div className="topbar-user-area"><div className="topbar-user">{session.user?.username}</div><button className="logout-icon-button" type="button" onClick={onLogout} aria-label="Odjavi se" title="Odjavi se"><LogOut size={17} /></button></div></header>
       <div className="page-wrap">{children}</div>
     </main>
     {toast && <div className={`toast ${toast.type}`} role="status">{toast.message}</div>}
@@ -59,7 +59,25 @@ function AppLayout({ session, onLogout, toast, children }) {
 export default function App() {
   const [session, setSession] = useState(storedSession);
   const [toast, setToast] = useState(null);
+  const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    const handleSessionExpired = () => {
+      if (!localStorage.getItem("vet-token")) return;
+
+      localStorage.removeItem("vet-token");
+      localStorage.removeItem("vet-session");
+      setSession(null);
+      navigate("/login", {
+        replace: true,
+        state: { message: "Vaša sesija je istekla. Prijavite se ponovo." },
+      });
+    };
+
+    window.addEventListener("paws:session-expired", handleSessionExpired);
+    return () => window.removeEventListener("paws:session-expired", handleSessionExpired);
+  }, [navigate]);
 
   const notify = (message, type = "success") => {
     setToast({ message, type });
@@ -86,7 +104,7 @@ export default function App() {
 
   return <Routes>
     <Route path="/" element={<HomePage session={session} />} />
-    <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <AuthPage onSignIn={signIn} toast={notify} />} />
+    <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <AuthPage onSignIn={signIn} toast={notify} initialMessage={location.state?.message} />} />
     <Route path="/register" element={session ? <Navigate to="/dashboard" replace /> : <AuthPage register onSignIn={signIn} toast={notify} />} />
     <Route path="*" element={<Guard session={session}><AppLayout session={session} onLogout={signOut} toast={toast}>
       <Routes>
