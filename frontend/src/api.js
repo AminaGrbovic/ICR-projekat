@@ -9,6 +9,23 @@ http.interceptors.request.use((config) => {
   return config;
 });
 
+http.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const config = error.config;
+    const url = config?.url;
+    const path = url ? new URL(url, window.location.origin).pathname : "";
+    const isPublicRoute = ["/login", "/owners/register", "/health", "/public/vets-count"].includes(path);
+    const hasAuthorization = Boolean(config?.headers?.Authorization || config?.headers?.authorization);
+
+    if (error.response?.status === 401 && hasAuthorization && !isPublicRoute) {
+      window.dispatchEvent(new Event("paws:session-expired"));
+    }
+
+    return Promise.reject(error);
+  },
+);
+
 export function getApiError(error) {
   const data = error?.response?.data;
   const fieldErrors = data?.errors

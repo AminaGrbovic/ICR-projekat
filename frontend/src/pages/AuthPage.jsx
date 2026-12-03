@@ -7,10 +7,10 @@ import PasswordInput from "../components/PasswordInput.jsx";
 
 const initialForm = { ime: "", prezime: "", adresa: "", tel: "", email: "", username: "", password: "" };
 
-export default function AuthPage({ register = false, onSignIn, toast }) {
+export default function AuthPage({ register = false, onSignIn, toast, initialMessage = "" }) {
   const [values, setValues] = useState(initialForm);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialMessage);
 
   const update = (event) => setValues((current) => ({ ...current, [event.target.name]: event.target.value }));
   const submit = async (event) => {
