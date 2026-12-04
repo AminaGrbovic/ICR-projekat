@@ -42,6 +42,7 @@ function AppLayout({ session, onLogout, toast, children }) {
         {links.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className={`nav-link ${location.pathname === to ? "active" : ""}`}>
           <Icon size={18} /><span>{label}</span>
         </Link>)}
+        <button className="nav-link mobile-nav-logout" type="button" onClick={onLogout} aria-label="Odjavi se" title="Odjavi se"><LogOut size={17} /></button>
       </nav>
       <div className="sidebar-bottom">
         <div className="profile-chip"><div className="avatar">{(session.user?.ime || session.user?.username || "U").slice(0, 1).toUpperCase()}</div><div className="profile-copy"><strong>{session.user?.ime ? `${session.user.ime} ${session.user.prezime || ""}` : session.user?.username}</strong><span>{session.role === "admin" ? "Administrator" : "Vlasnik ljubimca"}</span></div></div>
