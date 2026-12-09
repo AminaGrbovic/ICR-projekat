@@ -10,6 +10,7 @@
 - Vlasnik može izmijeniti svoju lozinku putem zaštićene rute identiteta iz JWT tokena.
 - Nova lozinka ima najmanje 8 znakova, mora se potvrditi i mora se razlikovati od trenutne.
 - JWT provjera ograničava algoritam na `HS256`, a tokeni zadržavaju postojeći rok od 60 minuta.
+- Promjena lozinke vlasnika povećava verziju tokena, čime se poništavaju sve ranije owner JWT sesije; frontend odjavljuje korisnika i traži novu prijavu.
 - Prijava ima posebnu 5-pokušaja/15-minuta zaštitu po IP adresi i korisničkom imenu.
 - Dodana Helmet zaštitna zaglavlja i limit JSON/tijela zahtjeva od 50 KB.
 - Dodana provjera radnog vremena, 30-minutnih slotova, prošlih termina i preklapanja rezervacija.
@@ -25,7 +26,6 @@
 
 ## Ograničenja i rizici
 
-- Potpuno poništavanje svih JWT sesija nakon promjene lozinke nije implementirano jer projekat nema verzionisanje/token revocation.
 - Prethodno izložen JWT_SECRET ne smije ostati u upotrebi; tajnu potrebno zamijeniti ručno bez mijenjanja ovog projekta.
 - Jedinstveni indeks na veterinar + datum je definisan radi zaštite duplih početnih termina, ali atomsku zaštitu postojanja preklapajućih proizvoljnih intervala treba provjeriti nad stvarnim indeksima i podatkovnim stanjem.
 - U ovoj fazi nisu izvodeni integracioni testovi nad stvarnom MongoDB bazom.

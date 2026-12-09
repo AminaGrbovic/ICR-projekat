@@ -19,7 +19,7 @@ const emptyValues = Object.fromEntries(
   fields.map(([key]) => [key, ""])
 );
 
-export default function ProfilePage({ toast }) {
+export default function ProfilePage({ toast, onPasswordChanged }) {
   const [values, setValues] = useState(emptyValues);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -145,7 +145,7 @@ export default function ProfilePage({ toast }) {
         confirm_password: "",
       });
 
-      toast("Lozinka je uspešno promenjena.");
+      onPasswordChanged();
 
     } catch (requestError) {
       const message = getApiError(requestError);

@@ -47,7 +47,7 @@ async function registerOwner(data) {
       prezime: owner.prezime,
       username: owner.username,
     },
-    token: createToken(owner.vlasnik_id, "owner"),
+    token: createToken(owner.vlasnik_id, "owner", owner.tokenVersion),
   };
 }
 
@@ -83,7 +83,7 @@ async function login(credentials) {
         ime: owner.ime,
         prezime: owner.prezime,
       },
-      token: createToken(owner.vlasnik_id, "owner"),
+      token: createToken(owner.vlasnik_id, "owner", owner.tokenVersion),
     };
   }
   return null;
@@ -100,6 +100,7 @@ async function changePassword(ownerId, data) {
     throw new errors.AppError(403, "Trenutna lozinka nije ispravna.");
   }
   owner.password = await bcrypt.hash(data.new_password, 10);
+  owner.tokenVersion = (owner.tokenVersion ?? 0) + 1;
   await owner.save();
 }
 
