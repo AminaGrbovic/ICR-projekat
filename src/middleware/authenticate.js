@@ -8,7 +8,7 @@ import jwt from "../utils/jwt.js";
 const { JsonWebTokenError, TokenExpiredError, NotBeforeError } = jsonwebtoken;
 const { mongoose } = database;
 const { AppError } = errors;
-const { verifyToken } = jwt;
+const { verifyToken, hasCurrentTokenVersion } = jwt;
 
 export default async function authenticate(req, res, next) {
   const match = /^Bearer\s+(.+)$/i.exec(req.get("authorization") || "");
@@ -46,6 +46,12 @@ export default async function authenticate(req, res, next) {
       ? await Admin.findById(id)
       : await Owner.findOne({ _id: id, status: 1 });
   if (!user) {
+    return res.status(401).json({ message: "Unauthorized" });
+  }
+  if (
+    claims.role === "owner" &&
+    !hasCurrentTokenVersion(claims.tokenVersion, user.tokenVersion ?? 0)
+  ) {
     return res.status(401).json({ message: "Unauthorized" });
   }
 

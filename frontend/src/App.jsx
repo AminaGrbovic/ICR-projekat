@@ -93,11 +93,15 @@ export default function App() {
     notify(`Dobrodošli${user?.ime ? `, ${user.ime}` : ""}!`);
     navigate("/dashboard");
   };
-  const signOut = () => {
+  const signOut = (message) => {
     localStorage.removeItem("vet-token");
     localStorage.removeItem("vet-session");
     setSession(null);
-    navigate("/");
+    if (message) {
+      navigate("/login", { replace: true, state: { message } });
+    } else {
+      navigate("/");
+    }
   };
 
   const role = session?.role;
@@ -111,7 +115,21 @@ export default function App() {
       <Routes>
         <Route path="/dashboard" element={<Dashboard session={session} />} />
         <Route path="/owners" element={role === "admin" ? managedResource("owners") : <Navigate to="/dashboard" replace />} />
-        <Route path="/profile" element={role === "owner" ? <ProfilePage toast={notify} /> : <Navigate to="/dashboard" replace />} />
+        <Route
+          path="/profile"
+          element={
+            role === "owner" ? (
+              <ProfilePage
+                toast={notify}
+                onPasswordChanged={() =>
+                  signOut("Lozinka je promenjena. Prijavite se ponovo.")
+                }
+              />
+            ) : (
+              <Navigate to="/dashboard" replace />
+            )
+          }
+        />
         <Route path="/pets" element={managedResource("pets")} />
         <Route path="/vets" element={managedResource("vets")} />
         <Route path="/medicines" element={role === "admin" ? managedResource("medicines") : <Navigate to="/dashboard" replace />} />

@@ -20,6 +20,7 @@ const ownerSchema = new mongoose.Schema(
     },
     username: { type: String, required: true, trim: true, maxlength: 255 },
     password: { type: String, select: false },
+    tokenVersion: { type: Number, default: 0 },
     status: Number,
   },
   {

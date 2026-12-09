@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import authValidators from "../src/validators/auth.js";
 import entityValidators from "../src/validators/entities.js";
 import reservationValidator from "../src/validators/reservation.js";
+import jwt from "../src/utils/jwt.js";
 
 test("phone accepts 10 characters and rejects 11", () => {
   const short = authValidators.registerOwner({
@@ -73,6 +74,13 @@ test("password change rules require 8 chars and matching confirmation", () => {
     confirm_password: "otherpassword",
   });
   assert.ok(mismatch.confirm_password);
+});
+
+test("owner tokens are invalidated after the token version changes", () => {
+  assert.equal(jwt.hasCurrentTokenVersion(undefined, 0), true);
+  assert.equal(jwt.hasCurrentTokenVersion(0, 0), true);
+  assert.equal(jwt.hasCurrentTokenVersion(0, 1), false);
+  assert.equal(jwt.hasCurrentTokenVersion("1", 1), false);
 });
 
 test("reservation rejects past values", () => {
