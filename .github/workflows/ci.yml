@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -27,16 +28,10 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            frontend/package-lock.json
+          cache-dependency-path: package-lock.json
 
-      - name: Install backend dependencies
-        run: npm ci --workspaces=false
-
-      - name: Install frontend dependencies
+      - name: Install dependencies
         run: npm ci
-        working-directory: frontend
 
       - name: Run backend tests
         run: npm test
@@ -45,13 +40,8 @@ jobs:
           MONGODB_URI: mongodb://127.0.0.1:27017/paws-ci
           JWT_SECRET: ci-only-not-a-real-secret
 
-      - name: Audit backend dependencies
-        run: npm audit --workspaces=false
-
-      - name: Audit frontend dependencies
+      - name: Audit dependencies
         run: npm audit
-        working-directory: frontend
 
       - name: Build frontend
-        run: npm run build
-        working-directory: frontend
+        run: npm run build --workspace=frontend
