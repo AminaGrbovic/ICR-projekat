@@ -60,6 +60,7 @@ function AppLayout({ session, onLogout, toast, children }) {
 export default function App() {
   const [session, setSession] = useState(storedSession);
   const [toast, setToast] = useState(null);
+  const [authMessage, setAuthMessage] = useState("");
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -87,6 +88,7 @@ export default function App() {
   const signIn = (result) => {
     const user = result.owner || result.admin;
     const value = { role: result.role, user };
+    setAuthMessage("");
     localStorage.setItem("vet-token", result.token);
     localStorage.setItem("vet-session", JSON.stringify(value));
     setSession(value);
@@ -97,9 +99,11 @@ export default function App() {
     localStorage.removeItem("vet-token");
     localStorage.removeItem("vet-session");
     setSession(null);
-    if (message) {
+    if (typeof message === "string" && message) {
+      setAuthMessage(message);
       navigate("/login", { replace: true, state: { message } });
     } else {
+      setAuthMessage("");
       navigate("/");
     }
   };
@@ -109,7 +113,7 @@ export default function App() {
 
   return <Routes>
     <Route path="/" element={<HomePage session={session} />} />
-    <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <AuthPage onSignIn={signIn} toast={notify} initialMessage={location.state?.message} />} />
+    <Route path="/login" element={session ? <Navigate to="/dashboard" replace /> : <AuthPage onSignIn={signIn} toast={notify} initialMessage={location.state?.message || authMessage} />} />
     <Route path="/register" element={session ? <Navigate to="/dashboard" replace /> : <AuthPage register onSignIn={signIn} toast={notify} />} />
     <Route path="*" element={<Guard session={session}><AppLayout session={session} onLogout={signOut} toast={toast}>
       <Routes>
@@ -122,7 +126,7 @@ export default function App() {
               <ProfilePage
                 toast={notify}
                 onPasswordChanged={() =>
-                  signOut("Lozinka je promenjena. Prijavite se ponovo.")
+                  signOut("Lozinka je uspešno promenjena. Iz sigurnosnih razloga, prijavite se ponovo.")
                 }
               />
             ) : (

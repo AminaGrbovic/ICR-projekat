@@ -40,6 +40,12 @@ jobs:
           MONGODB_URI: mongodb://127.0.0.1:27017/paws-ci
           JWT_SECRET: ci-only-not-a-real-secret
 
+      - name: Run frontend tests
+        run: npm run test --workspace=frontend
+        env:
+          NODE_ENV: test
+          VITE_API_URL: /api
+
       - name: Audit dependencies
         run: npm audit
 
