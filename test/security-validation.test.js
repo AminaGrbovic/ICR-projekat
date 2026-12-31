@@ -37,16 +37,31 @@ test("medicine requires name and non-negative valid price", () => {
   assert.ok(entityValidators.createMedicine({ naziv: "   ", cijena: -1 }).naziv);
   assert.ok(entityValidators.createMedicine({ naziv: "Med", cijena: -1 }).cijena);
   assert.equal(entityValidators.createMedicine({ naziv: "Med", cijena: 10 }).cijena, undefined);
+  assert.equal(entityValidators.createMedicine({ naziv: "Med", cijena: 0 }).cijena, undefined);
+  assert.equal(entityValidators.createMedicine({ naziv: "Med", cijena: 0.50 }).cijena, undefined);
+  assert.ok(entityValidators.createMedicine({ naziv: "Med", cijena: "" }).cijena);
+  assert.ok(entityValidators.createMedicine({ naziv: "Med", cijena: "NaN" }).cijena);
 });
 
-test("pet requires all protected fields and rejects invalid weight/future date", () => {
+test("pet requires all protected fields except optional breed", () => {
   const errors = entityValidators.createPet({
-    ime: "Mila", vrsta: "Pas", rasa: "", pol: "", datum_rodjenja: "2099-01-01", tezina: -2,
+    ime: "Mila", vrsta: "Pas", kategorija: "Kućni ljubimci", pol: "", datum_rodjenja: "2099-01-01", tezina: -2,
   });
-  assert.ok(errors.rasa);
+  assert.equal(errors.rasa, undefined);
   assert.ok(errors.pol);
   assert.ok(errors.datum_rodjenja);
   assert.ok(errors.tezina);
+});
+
+test("pet category accepts supported values and rejects unknown or mismatched combinations", () => {
+  const base = {
+    ime: "Mila", vrsta: "Pas", kategorija: "Kućni ljubimci",
+    rasa: "Mješanac", pol: "Ž", datum_rodjenja: "2020-02-29", tezina: "4.75",
+  };
+  assert.equal(entityValidators.createPet(base).kategorija, undefined);
+  assert.ok(entityValidators.createPet({ ...base, kategorija: "Nepoznata" }).kategorija);
+  assert.ok(entityValidators.createPet({ ...base, kategorija: "Egzotični ljubimci" }).kategorija);
+  assert.ok(entityValidators.createPet({ ...base, vrsta: "Papagaj", kategorija: "Kućni ljubimci" }).kategorija);
 });
 
 test("vet specialization is limited to the three supported values", () => {
@@ -91,4 +106,10 @@ test("reservation rejects past values", () => {
     veterinar_id: 1,
   });
   assert.equal(errors.datum[0], "Nije moguće rezervisati termin u prošlosti.");
+});
+
+test("reservation status changes reject unknown and pending statuses", () => {
+  assert.ok(reservationValidator.changeReservationStatus({ status: "UNKNOWN" }).status);
+  assert.ok(reservationValidator.changeReservationStatus({ status: "PENDING" }).status);
+  assert.equal(reservationValidator.changeReservationStatus({ status: "CANCELLED" }).status, undefined);
 });

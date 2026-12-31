@@ -1,14 +1,36 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import AuthPage from "../pages/AuthPage.jsx";
 import ProfilePage from "../pages/ProfilePage.jsx";
+import VetProfilePage from "../pages/VetProfilePage.jsx";
+import ResourcePage from "../pages/ResourcePage.jsx";
 import PasswordInput from "../components/PasswordInput.jsx";
+import FormDialog from "../components/FormDialog.jsx";
 
 const mockApi = vi.hoisted(() => ({
   login: vi.fn(),
   register: vi.fn(),
+  vet: { me: vi.fn(), changePassword: vi.fn(), medicines: vi.fn() },
+  pets: {
+    list: vi.fn(),
+    get: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    examinations: vi.fn(),
+  },
+  examinations: { list: vi.fn(), get: vi.fn(), create: vi.fn() },
+  vets: {
+    list: vi.fn(),
+    get: vi.fn(),
+    account: vi.fn(),
+    createAccount: vi.fn(),
+    update: vi.fn(),
+    remove: vi.fn(),
+    create: vi.fn(),
+  },
   owners: {
     me: vi.fn(),
     updateMe: vi.fn(),
@@ -24,6 +46,28 @@ vi.mock("../api.js", () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+describe("FormDialog number validation", () => {
+  it("accepts zero medicine price and rejects zero pet weight", () => {
+    const onSubmit = vi.fn();
+    const priceFields = [{ name: "cijena", label: "Cena", type: "number", required: true, allowZero: true }];
+    const price = render(
+      <FormDialog title="Lijek" fields={priceFields} onClose={vi.fn()} onSubmit={onSubmit} />
+    );
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
+    fireEvent.submit(document.querySelector(".modal-card form"));
+    expect(onSubmit).toHaveBeenCalledWith({ cijena: 0 });
+    cleanup();
+
+    const weightFields = [{ name: "tezina", label: "Težina", type: "number", required: true }];
+    const weight = render(
+      <FormDialog title="Ljubimac" fields={weightFields} onClose={vi.fn()} onSubmit={onSubmit} />
+    );
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "0" } });
+    fireEvent.submit(document.querySelector(".modal-card form"));
+    expect(screen.getByRole("alert").textContent).toContain("veću od nule");
+  });
 });
 
 describe("PasswordInput", () => {
@@ -64,6 +108,101 @@ describe("authentication form", () => {
 
     expect((await screen.findByRole("alert")).textContent).toContain("Service unavailable");
     expect(toast).toHaveBeenCalledWith("Service unavailable", "error");
+  });
+
+  it("uses the shared login endpoint for veterinarian credentials without a role switch", async () => {
+    const result = { role: "vet", token: "vet-token", vet: { username: "ana" } };
+    const onSignIn = vi.fn();
+    mockApi.login.mockResolvedValue(result);
+    const { container } = render(
+      <MemoryRouter><AuthPage onSignIn={onSignIn} toast={vi.fn()} /></MemoryRouter>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Korisničko ime"), { target: { value: "ana" } });
+    fireEvent.change(screen.getByLabelText("Lozinka"), { target: { value: "vet-password" } });
+    fireEvent.submit(container.querySelector("form"));
+
+    await waitFor(() => expect(onSignIn).toHaveBeenCalledWith(result));
+    expect(mockApi.login).toHaveBeenCalledTimes(1);
+    expect(mockApi.login).toHaveBeenCalledWith({ username: "ana", password: "vet-password" });
+    expect(screen.queryByText("Prijava za veterinare")).toBeNull();
+  });
+});
+
+describe("veterinarian profile", () => {
+  it("submits a valid password change and keeps the session callback untouched on failure", async () => {
+    mockApi.vet.me.mockResolvedValue({
+      ime: "Ana", prezime: "Test", specijalizacija: "Kućni ljubimci", username: "ana",
+    });
+    mockApi.vet.changePassword.mockRejectedValueOnce(new Error("Wrong current password"))
+      .mockResolvedValueOnce({});
+    const onPasswordChanged = vi.fn();
+    const toast = vi.fn();
+    render(<VetProfilePage toast={toast} onPasswordChanged={onPasswordChanged} />);
+
+    await screen.findByText("ana");
+    const form = document.querySelector(".vet-password-card form");
+    const fillPasswordFields = () => {
+      fireEvent.change(screen.getByLabelText("Trenutna lozinka"), { target: { value: "old-password" } });
+      fireEvent.change(screen.getByLabelText("Nova lozinka"), { target: { value: "new-password" } });
+      fireEvent.change(screen.getByLabelText("Potvrdi novu lozinku"), { target: { value: "new-password" } });
+    };
+
+    fillPasswordFields();
+    fireEvent.submit(form);
+    expect((await screen.findByRole("alert")).textContent).toContain("Wrong current password");
+    expect(onPasswordChanged).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith("Wrong current password", "error");
+
+    fillPasswordFields();
+    fireEvent.submit(form);
+    await waitFor(() => expect(onPasswordChanged).toHaveBeenCalledTimes(1));
+    expect(mockApi.vet.changePassword).toHaveBeenLastCalledWith({
+      current_password: "old-password",
+      new_password: "new-password",
+      confirm_password: "new-password",
+    });
+  });
+});
+
+describe("administrator veterinarian account creation", () => {
+  it("shows account status and creates a login only after the account endpoint succeeds", async () => {
+    mockApi.vets.list.mockResolvedValue([
+      { veterinar_id: 7, ime: "Ana", prezime: "Test", specijalizacija: "Kućni ljubimci", kontakt: "061" },
+    ]);
+    mockApi.vets.account.mockResolvedValue({ hasAccount: false, veterinar_id: 7 });
+    mockApi.vets.createAccount.mockResolvedValue({ username: "ana" });
+    render(<MemoryRouter><ResourcePage kind="vets" role="admin" toast={vi.fn()} /></MemoryRouter>);
+
+    expect(await screen.findByText("Nalog nije kreiran")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Kreiraj nalog" }));
+    await screen.findByRole("dialog");
+    fireEvent.change(screen.getByLabelText(/Korisničko ime/), { target: { value: "ana" } });
+    fireEvent.change(screen.getByLabelText(/Početna lozinka/), { target: { value: "initial-password" } });
+    fireEvent.change(screen.getByLabelText(/Potvrda lozinke/), { target: { value: "initial-password" } });
+    fireEvent.submit(screen.getByRole("heading", { name: "Kreiraj nalog · Ana Test" }).closest("section").querySelector("form"));
+
+    await waitFor(() => expect(mockApi.vets.createAccount).toHaveBeenCalledWith(7, {
+      username: "ana",
+      password: "initial-password",
+    }));
+    expect(await screen.findByText("Nalog je kreiran")).toBeTruthy();
+    expect(mockApi.vets.account).toHaveBeenCalledWith(7);
+  });
+});
+
+describe("pet health card access", () => {
+  it("opens the owner health record from a pet card", async () => {
+    mockApi.pets.list.mockResolvedValue([
+      { ljubimac_id: 4, ime: "Rex", vrsta: "Pas", kategorija: "Kućni ljubimci", tezina: 12 },
+    ]);
+    mockApi.pets.examinations.mockResolvedValue([]);
+    render(<MemoryRouter><ResourcePage kind="pets" role="owner" toast={vi.fn()} /></MemoryRouter>);
+
+    fireEvent.click(await screen.findByRole("button", { name: /Zdravstveni karton/ }));
+    expect(await within(screen.getByRole("dialog")).findByRole("heading", { name: "Rex" })).toBeTruthy();
+    expect(screen.getByText("Nema evidentiranih pregleda")).toBeTruthy();
+    expect(mockApi.pets.examinations).toHaveBeenCalledWith(4);
   });
 });
 

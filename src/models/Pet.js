@@ -1,4 +1,5 @@
 import database from "../config/database.js";
+import { PET_CATEGORIES } from "../config/petCategories.js";
 
 const { mongoose } = database;
 
@@ -8,6 +9,11 @@ const petSchema = new mongoose.Schema(
     ljubimac_id: Number,
     ime: { type: String, required: true, trim: true, maxlength: 255 },
     vrsta: { type: String, required: true, trim: true, maxlength: 255 },
+    kategorija: {
+      type: String,
+      trim: true,
+      enum: PET_CATEGORIES,
+    },
     rasa: { type: String, trim: true, maxlength: 255 },
     pol: { type: String, trim: true, maxlength: 50 },
     datum_rodjenja: {

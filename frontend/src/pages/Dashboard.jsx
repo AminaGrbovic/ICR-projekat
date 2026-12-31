@@ -3,7 +3,10 @@ import { useEffect, useState } from "react";
 import {
   Activity,
   ArrowUpRight,
+  CalendarX,
   CalendarDays,
+  ClipboardList,
+  CircleCheck,
   Heart,
   PawPrint,
   Stethoscope,
@@ -18,7 +21,21 @@ const dateLabel = new Intl.DateTimeFormat("sr-Latn", {
   day: "numeric",
   hour: "numeric",
   minute: "2-digit",
+  timeZone: "Europe/Sarajevo",
 });
+
+const clinicDateKey = (value) => {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Sarajevo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.filter((part) => part.type !== "literal").map((part) => [part.type, part.value]));
+  return `${values.year}-${values.month}-${values.day}`;
+};
 
 const displayDate = (value) => {
   const date = new Date(value);
@@ -50,6 +67,7 @@ export default function Dashboard({ session }) {
   const [loading, setLoading] = useState(true);
 
   const isAdmin = session.role === "admin";
+  const isVet = session.role === "vet";
 
   useEffect(() => {
     let active = true;
@@ -57,6 +75,25 @@ export default function Dashboard({ session }) {
     setLoading(true);
     setErrors([]);
     setSummary(initialSummary);
+    if (isVet) {
+      api.vet.reservations()
+        .then((result) => {
+          if (!Array.isArray(result)) throw new Error("Neočekivan format termina sa servera.");
+          if (active) setSummary({ ...initialSummary, reservations: result });
+        })
+        .catch((error) => {
+          if (active) {
+            setSummary({ ...initialSummary, reservations: null });
+            setErrors([`Termini: ${getApiError(error)}`]);
+          }
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+      return () => {
+        active = false;
+      };
+    }
 
     const calls = [
       {
@@ -131,7 +168,7 @@ export default function Dashboard({ session }) {
     return () => {
       active = false;
     };
-  }, [session.role]);
+  }, [isVet, session.role]);
 
   const metrics = [
     ...(isAdmin
@@ -141,6 +178,7 @@ export default function Dashboard({ session }) {
             value: summary.owners,
             icon: Users,
             tone: "rose",
+            route: "/owners",
           },
         ]
       : []),
@@ -150,6 +188,7 @@ export default function Dashboard({ session }) {
       value: summary.pets?.length ?? null,
       icon: PawPrint,
       tone: "peach",
+      route: "/pets",
     },
 
     {
@@ -157,13 +196,22 @@ export default function Dashboard({ session }) {
       value: summary.vets,
       icon: Stethoscope,
       tone: "lilac",
+      route: "/vets",
     },
 
     {
-      label: "Zakazani termini",
-      value: summary.reservations?.length ?? null,
+      label: "Predstojeći termini",
+      value: summary.reservations
+        ? summary.reservations.filter((visit) => {
+            const visitTime = new Date(visit.datum).getTime();
+            const status = String(visit.status || "CONFIRMED").trim().toUpperCase();
+            return Number.isFinite(visitTime) && visitTime >= Date.now()
+              && ["PENDING", "CONFIRMED"].includes(status);
+          }).length
+        : null,
       icon: CalendarDays,
       tone: "mint",
+      route: "/reservations",
     },
   ];
 
@@ -172,19 +220,14 @@ export default function Dashboard({ session }) {
       if (!visit.datum) return false;
 
       const visitTime = new Date(visit.datum).getTime();
-      const status = String(visit.status ?? "")
+      const status = String(visit.status || "CONFIRMED")
         .trim()
-        .toLowerCase();
-
-      const cancelled =
-        status.startsWith("otkazan") ||
-        status === "cancelled" ||
-        status === "canceled";
+        .toUpperCase();
 
       return (
         Number.isFinite(visitTime) &&
         visitTime >= Date.now() &&
-        !cancelled
+        ["PENDING", "CONFIRMED"].includes(status)
       );
     })
     .sort(
@@ -193,6 +236,81 @@ export default function Dashboard({ session }) {
         new Date(b.datum).getTime()
     )
     .slice(0, 4);
+
+  if (isVet) {
+    const dataAvailable = Array.isArray(summary.reservations);
+    const now = Date.now();
+    const today = clinicDateKey(now);
+    const vetVisits = summary.reservations ?? [];
+    const isScheduled = (visit) => ["PENDING", "CONFIRMED"].includes(
+      String(visit.status || "CONFIRMED").trim().toUpperCase()
+    );
+    const todayVisits = vetVisits
+      .filter((visit) => clinicDateKey(visit.datum) === today && isScheduled(visit))
+      .sort((a, b) => new Date(a.datum).getTime() - new Date(b.datum).getTime());
+    const upcomingVisits = vetVisits
+      .filter((visit) => {
+        const time = new Date(visit.datum).getTime();
+        return Number.isFinite(time) && time >= now && isScheduled(visit);
+      })
+      .sort((a, b) => new Date(a.datum).getTime() - new Date(b.datum).getTime())
+      .slice(0, 5);
+    const vetMetrics = [
+      { label: "Termini danas", value: dataAvailable ? todayVisits.length : null, icon: CalendarDays, tone: "mint" },
+      { label: "Predstojeći termini", value: dataAvailable ? vetVisits.filter((visit) => {
+        const time = new Date(visit.datum).getTime();
+        return Number.isFinite(time) && time >= now && isScheduled(visit);
+      }).length : null, icon: Activity, tone: "peach" },
+      { label: "Završeni termini", value: dataAvailable ? vetVisits.filter((visit) => String(visit.status).toUpperCase() === "COMPLETED").length : null, icon: CircleCheck, tone: "lilac" },
+      { label: "Otkazani termini", value: dataAvailable ? vetVisits.filter((visit) => String(visit.status).toUpperCase() === "CANCELLED").length : null, icon: CalendarX, tone: "rose" },
+    ];
+    const renderVetVisit = (visit) => {
+      const status = String(visit.status || "CONFIRMED").toUpperCase();
+      return <div className="visit-row vet-visit-row" key={visit.rezervacija_id}>
+        <div className="visit-date"><CalendarDays size={17} /></div>
+        <div className="visit-copy">
+          <strong>{visit.pet?.ime || "Ljubimac"}</strong>
+          <span>{visit.owner ? `${visit.owner.ime || ""} ${visit.owner.prezime || ""}`.trim() : "Vlasnik"} · {status === "PENDING" ? "Na čekanju" : status === "CONFIRMED" ? "Potvrđen" : status}</span>
+        </div>
+        <time>{displayDate(visit.datum)}</time>
+      </div>;
+    };
+
+    return <div className="dashboard-page vet-dashboard">
+      <section className="welcome-banner">
+        <div>
+          <div className="eyebrow"><Heart size={14} fill="currentColor" /> VETERINARSKI PANEL</div>
+          <h1>Dobrodošli{session.user?.ime ? `, ${session.user.ime}` : ""}.</h1>
+          <p>Pregled vaših dodijeljenih termina i aktivnosti.</p>
+        </div>
+        <div className="banner-illustration"><Stethoscope size={78} strokeWidth={1} /></div>
+      </section>
+
+      {errors.length > 0 && <div className="inline-error" role="alert">
+        <strong>Podaci trenutno nisu dostupni:</strong>
+        {errors.map((message, index) => <div key={index}>{message}</div>)}
+      </div>}
+
+      <section className="metric-grid">
+        {vetMetrics.map(({ label, value, icon: Icon, tone }) => (
+          <Link className="metric-card" key={label} to="/reservations" aria-label={`Otvori ${label.toLocaleLowerCase("sr-Latn")}`}>
+            <div className={`metric-icon ${tone}`}><Icon size={19} /></div>
+            <div className="metric-copy"><span>{label}</span><strong>{loading || value === null ? "—" : value}</strong></div>
+            <ArrowUpRight className="metric-arrow" size={17} aria-hidden="true" />
+          </Link>
+        ))}
+      </section>
+
+      <section className="dashboard-columns vet-dashboard-columns">
+        {[["Današnji termini", todayVisits], ["Predstojeći pregledi", upcomingVisits]].map(([title, visits]) => (
+          <article className="panel visits-panel" key={title}>
+            <div className="panel-heading"><div><span className="section-kicker">MOJ RASPORED</span><h2>{title}</h2></div><div className="panel-heading-links"><Link className="text-link" to="/examinations">Moji pregledi <ArrowUpRight size={15} /></Link><Link className="text-link" to="/reservations">Svi termini <ArrowUpRight size={15} /></Link></div></div>
+            {loading ? <div className="skeleton-list"><i /><i /><i /></div> : !dataAvailable ? <div className="empty-state"><Activity size={25} /><p>Termini trenutno nisu dostupni.</p></div> : visits.length ? <div className="visit-list">{visits.map(renderVetVisit)}</div> : <div className="empty-state"><CalendarDays size={25} /><p>Nema zakazanih pregleda.</p></div>}
+          </article>
+        ))}
+      </section>
+    </div>;
+  }
 
   return (
     <div className="dashboard-page">
@@ -241,8 +359,8 @@ export default function Dashboard({ session }) {
 
       <section className="metric-grid">
         {metrics.map(
-          ({ label, value, icon: Icon, tone }) => (
-            <article className="metric-card" key={label}>
+          ({ label, value, icon: Icon, tone, route }) => (
+            <Link className="metric-card" key={label} to={route} aria-label={`Otvori ${label.toLocaleLowerCase("sr-Latn")}`}>
               <div className={`metric-icon ${tone}`}>
                 <Icon size={19} />
               </div>
@@ -258,8 +376,9 @@ export default function Dashboard({ session }) {
               <ArrowUpRight
                 className="metric-arrow"
                 size={17}
+                aria-hidden="true"
               />
-            </article>
+            </Link>
           )
         )}
       </section>
@@ -304,8 +423,7 @@ export default function Dashboard({ session }) {
 
                   <div className="visit-copy">
                     <strong>
-                      {visit.pet?.ime ||
-                        `Ljubimac #${visit.ljubimac_id}`}
+                      {visit.pet?.ime || "Ljubimac"}
                     </strong>
 
                     <span>
@@ -317,6 +435,7 @@ export default function Dashboard({ session }) {
                             visit.owner.prezime || ""
                           }`
                         : ""}
+                      {` · ${String(visit.status || "CONFIRMED") === "PENDING" ? "Na čekanju" : "Potvrđen"}`}
                     </span>
                   </div>
 
@@ -327,8 +446,7 @@ export default function Dashboard({ session }) {
           ) : (
             <div className="empty-state">
               <CalendarDays size={25} />
-
-              <p>Nema predstojećih zakazanih pregleda.</p>
+              <p>Trenutno nemate predstojećih termina.</p>
 
               <Link to="/reservations">
                 Pogledajte termine
@@ -387,6 +505,16 @@ export default function Dashboard({ session }) {
 
               <ArrowUpRight size={16} />
             </Link>
+            {isAdmin && <Link to="/examinations">
+              <span className="quick-icon mint">
+                <ClipboardList size={17} />
+              </span>
+              <span>
+                <strong>Medicinski pregledi</strong>
+                <small>Nalazi, dijagnoze i terapije</small>
+              </span>
+              <ArrowUpRight size={16} />
+            </Link>}
           </div>
         </article>
       </section>

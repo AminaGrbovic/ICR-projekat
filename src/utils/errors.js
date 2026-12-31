@@ -12,7 +12,7 @@ class AppError extends Error {
 function assertDatabaseReady() {
   const { mongoose } = database;
   if (mongoose.connection.readyState !== 1) {
-    throw new AppError(503, "Database is not connected");
+    throw new AppError(503, "Veza sa bazom podataka trenutno nije dostupna. Pokušajte ponovo kasnije.");
   }
 }
 

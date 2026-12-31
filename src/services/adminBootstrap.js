@@ -1,5 +1,6 @@
 import bcrypt from "bcryptjs";
 import Admin from "../models/Admin.js";
+import usernameService from "./usernameService.js";
 
 async function ensureInitialAdmin() {
   const username = process.env.ADMIN_USERNAME?.trim();
@@ -8,8 +9,12 @@ async function ensureInitialAdmin() {
     throw new Error("ADMIN_USERNAME and ADMIN_PASSWORD must be set in .env.");
   }
 
-  if (await Admin.exists({ username })) {
+  const existingRoles = await usernameService.findAccountRoles(username);
+  if (existingRoles.includes("admin")) {
     return;
+  }
+  if (existingRoles.length) {
+    throw new Error(`Korisničko ime za početni admin nalog već se koristi u ulozi: ${existingRoles.join(", ")}.`);
   }
 
   const lastAdmin = await Admin.findOne().sort({ _id: -1 }).select("_id admin_id");

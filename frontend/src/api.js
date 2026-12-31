@@ -28,17 +28,61 @@ http.interceptors.response.use(
 
 export function getApiError(error) {
   const data = error?.response?.data;
+  const status = error?.response?.status;
+  const url = error?.config?.url || "";
   const fieldErrors = data?.errors
     ? Object.entries(data.errors).flatMap(([field, messages]) =>
         (Array.isArray(messages) ? messages : [messages]).map((message) => `${field}: ${message}`),
       )
     : [];
-  return fieldErrors.length
-    ? `${data?.message || "Please check the form."} ${fieldErrors.join(" ")}`
-    : data?.message || error?.message || "Something went wrong. Please try again.";
+  if (fieldErrors.length) {
+    const validationMessage = data?.message && !/^(The given data was invalid|Invalid data)\.?$/i.test(data.message)
+      ? `${data.message} `
+      : "";
+    return `${validationMessage}${fieldErrors.join(" ")}`;
+  }
+
+  const serverMessage = typeof data?.message === "string" ? data.message : "";
+  const safeServerMessages = [
+    "Tijelo zahtjeva je preveliko.",
+  ];
+  if (serverMessage && ![
+    "Not Found",
+    "Forbidden",
+    "Unauthorized",
+    "Internal Server Error",
+    "Too Many Attempts.",
+    "The given data was invalid.",
+    "Invalid JSON body",
+  ].includes(serverMessage)) {
+    if (!/stack|mongo|jwt|password|passwordHash|token/i.test(serverMessage) || safeServerMessages.includes(serverMessage)) {
+      return serverMessage;
+    }
+  }
+
+  if (status === 400) return "Zahtjev nije ispravan. Provjerite unesene podatke.";
+  if (status === 401) return url.includes("/login")
+    ? "Korisničko ime ili lozinka nisu ispravni."
+    : "Vaša sesija je istekla. Prijavite se ponovo.";
+  if (status === 403) return "Nemate dozvolu za ovu radnju.";
+  if (status === 404) return "Traženi podatak nije pronađen.";
+  if (status === 409) return "Došlo je do konflikta. Provjerite dostupnost i pokušajte ponovo.";
+  if (status === 422) return "Provjerite unesene podatke.";
+  if (status === 429) return "Previše pokušaja. Pokušajte ponovo kasnije.";
+  if (status >= 500) return "Došlo je do greške na serveru. Pokušajte ponovo kasnije.";
+  if (!error?.response) return "Nije moguće uspostaviti vezu sa serverom. Provjerite internet konekciju i pokušajte ponovo.";
+  return "Radnja trenutno nije dostupna. Pokušajte ponovo.";
 }
 
 const request = (method, url, data) => http.request({ method, url, data }).then(({ data: result }) => result);
+const queryString = (filters = {}) => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== null && value !== "") search.set(key, value);
+  }
+  const query = search.toString();
+  return query ? `?${query}` : "";
+};
 const resource = (path) => ({
   list: () => request("get", path),
   get: (id) => request("get", `${path}/${id}`),
@@ -70,13 +114,39 @@ export const api = {
     update: (id, data) => request("put", `/owners/${id}`, data),
     remove: (id) => request("delete", `/owners/${id}`),
   },
-  pets: resource("/pets"),
-  vets: resource("/vets"),
+  pets: {
+    ...resource("/pets"),
+    examinations: (id, filters) => request("get", `/pets/${encodeURIComponent(id)}/examinations${queryString(filters)}`),
+  },
+  vets: {
+    ...resource("/vets"),
+    account: (id) => request("get", `/vets/${id}/account`),
+    createAccount: (id, data) => request("post", `/vets/${id}/account`, data),
+  },
+  vet: {
+    me: () => request("get", "/vet/me"),
+    reservations: () => request("get", "/vet/me/reservations"),
+    reservation: (id) => request("get", `/vet/me/reservations/${id}`),
+    medicines: () => request("get", "/vet/medicines"),
+    changePassword: (data) => request("put", "/vet/me/password", data),
+  },
+  examinations: {
+    list: (filters) => request("get", `/examinations${queryString(filters)}`),
+    get: (id) => request("get", `/examinations/${encodeURIComponent(id)}`),
+    create: (data) => request("post", "/examinations", data),
+  },
   reservations: {
     list: () => request("get", "/reservations"),
     availability: (veterinarId, datum) => request("get", `/reservations/availability?veterinar_id=${encodeURIComponent(veterinarId)}&datum=${encodeURIComponent(datum)}`),
     create: (data) => request("post", "/reservations", data),
     remove: (id) => request("delete", `/reservations/${id}`),
+    changeStatus: (id, status) => request("patch", `/reservations/${id}/status`, { status }),
+  },
+  notifications: {
+    list: (filters) => request("get", `/notifications${queryString(filters)}`),
+    unreadCount: () => request("get", "/notifications/unread-count"),
+    markRead: (id) => request("patch", `/notifications/${encodeURIComponent(id)}/read`),
+    markAllRead: () => request("patch", "/notifications/read-all"),
   },
 };
 

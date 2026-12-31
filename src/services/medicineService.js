@@ -38,11 +38,13 @@ async function create(data) {
   ) {
     throw validationError({ naziv: ["Lijek sa tim nazivom već postoji."] });
   }
+  const values = pick(data, fields);
+  if (Object.hasOwn(values, "cijena")) values.cijena = Number(values.cijena);
   return createRecord(
     Medicine,
     "medicines",
     "lijek_id",
-    pick(data, fields)
+    values
   );
 }
 
@@ -50,6 +52,7 @@ async function update(value, data) {
   assertDatabaseReady();
   const id = idFromParam(value);
   const values = pick(data, fields);
+  if (Object.hasOwn(values, "cijena")) values.cijena = Number(values.cijena);
   if (Object.hasOwn(values, "naziv") &&
       (typeof values.naziv !== "string" || values.naziv.trim() === "")) {
     throw validationError({ naziv: ["Naziv lijeka ne može biti prazan."] });
@@ -75,7 +78,7 @@ async function update(value, data) {
         runValidators: true,
       });
   if (!medicine) {
-    throw notFound("Medicine not found");
+    throw notFound("Lijek nije pronađen.");
   }
   return medicine;
 }
@@ -85,7 +88,7 @@ async function remove(value) {
   const id = idFromParam(value);
   const medicine = Number.isNaN(id) ? null : await Medicine.findById(id);
   if (!medicine) {
-    throw notFound("Medicine not found");
+    throw notFound("Lijek nije pronađen.");
   }
   await medicine.deleteOne();
 }

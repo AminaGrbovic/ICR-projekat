@@ -1,9 +1,12 @@
 import bcrypt from "bcryptjs";
 import Admin from "../models/Admin.js";
 import Owner from "../models/Owner.js";
+import VetAccount from "../models/VetAccount.js";
+import Vet from "../models/Vet.js";
 import errors from "../utils/errors.js";
 import jwt from "../utils/jwt.js";
 import shared from "./shared.js";
+import usernameService from "./usernameService.js";
 
 const { assertDatabaseReady, validationError } = errors;
 const { createToken } = jwt;
@@ -17,7 +20,7 @@ async function createOwnerRecord(data) {
   if (await Owner.exists({ email: new RegExp(`^${escapedEmail}$`, "i") })) {
     errors.email = ["Email adresa je već registrovana."];
   }
-  if (await Owner.exists({ username: data.username })) {
+  if ((await usernameService.findAccountRoles(data.username)).length) {
     errors.username = ["Korisničko ime već postoji."];
   }
   if (Object.keys(errors).length) {
@@ -64,7 +67,14 @@ async function login(credentials) {
   const username = credentials.username.trim();
   const password = credentials.password;
 
-  const admin = await Admin.findOne({ username }).select("+password");
+  const [admin, owner, account] = await Promise.all([
+    Admin.findOne({ username }).select("+password"),
+    Owner.findOne({ username }).select("+password"),
+    VetAccount.findOne({ username }).select("+passwordHash"),
+  ]);
+  const matchedRecords = [admin, owner, account].filter(Boolean);
+  if (matchedRecords.length !== 1) return null;
+
   if (admin && (await passwordMatches(password, admin.password))) {
     return {
       role: "admin",
@@ -73,8 +83,7 @@ async function login(credentials) {
     };
   }
 
-  const owner = await Owner.findOne({ username, status: 1 }).select("+password");
-  if (owner && (await passwordMatches(password, owner.password))) {
+  if (owner?.status === 1 && (await passwordMatches(password, owner.password))) {
     return {
       role: "owner",
       owner: {
@@ -86,7 +95,20 @@ async function login(credentials) {
       token: createToken(owner.vlasnik_id, "owner", owner.tokenVersion),
     };
   }
-  return null;
+
+  if (!account || !(await passwordMatches(password, account.passwordHash))) return null;
+  const vet = await Vet.findOne({ _id: account.veterinar_id, status: 1 });
+  if (!vet) return null;
+  return {
+    role: "vet",
+    vet: {
+      veterinar_id: vet.veterinar_id,
+      username: account.username,
+      ime: vet.ime,
+      prezime: vet.prezime,
+    },
+    token: createToken(vet.veterinar_id, "vet", account.tokenVersion ?? 0),
+  };
 }
 
 async function changePassword(ownerId, data) {

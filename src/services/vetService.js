@@ -3,13 +3,14 @@ import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
 import Reservation from "../models/Reservation.js";
+import petCategories from "../config/petCategories.js";
 
 const { assertDatabaseReady, AppError, notFound, validationError } = errors;
 const { idFromParam } = ids;
 const { createRecord, pick } = shared;
 
 const fields = ["ime", "prezime", "specijalizacija", "kontakt"];
-const allowedSpecializations = ["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"];
+const allowedSpecializations = petCategories.VALUES;
 
 async function getAll() {
   assertDatabaseReady();

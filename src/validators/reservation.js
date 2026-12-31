@@ -30,4 +30,16 @@ function createReservation(body) {
   return errors;
 }
 
-export default { createReservation };
+function changeReservationStatus(body) {
+  const allowed = ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"];
+  const status = body?.status;
+  if (typeof status !== "string" || !allowed.includes(status)) {
+    return { status: ["Neispravan status rezervacije."] };
+  }
+  if (status === "PENDING") {
+    return { status: ["Nije dozvoljeno ručno vraćanje rezervacije u status Na čekanju."] };
+  }
+  return {};
+}
+
+export default { createReservation, changeReservationStatus };

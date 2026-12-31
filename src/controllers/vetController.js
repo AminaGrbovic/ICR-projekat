@@ -1,4 +1,5 @@
 import vetService from "../services/vetService.js";
+import vetAccountService from "../services/vetAccountService.js";
 
 async function getAll(req, res) {
   res.json(await vetService.getAll());
@@ -25,4 +26,12 @@ async function count(req, res) {
   res.json({ count: await vetService.countActive() });
 }
 
-export default { getAll, getById, create, update, remove, count };
+async function getAccount(req, res) {
+  res.json(await vetAccountService.getAccount(req.params.id));
+}
+
+async function createAccount(req, res) {
+  res.status(201).json(await vetAccountService.createAccount(req.params.id, req.body));
+}
+
+export default { getAll, getById, create, update, remove, count, getAccount, createAccount };

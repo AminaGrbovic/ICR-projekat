@@ -17,5 +17,11 @@ router.post(
   asyncHandler(controller.create)
 );
 router.delete("/:id", authorize("owner", "admin"), asyncHandler(controller.remove));
+router.patch(
+  "/:id/status",
+  authorize("owner", "admin"),
+  validate(validator.changeReservationStatus),
+  asyncHandler(controller.changeStatus)
+);
 
 export default router;

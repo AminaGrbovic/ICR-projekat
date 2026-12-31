@@ -1,9 +1,22 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownWideNarrow, ArrowUpWideNarrow, Eye, PawPrint, Pencil, Pill, Plus, Search, Stethoscope, Trash2, Users } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpWideNarrow, ClipboardList, Eye, PawPrint, Pencil, Pill, Plus, Search, Stethoscope, Trash2, Users } from "lucide-react";
 import api, { getApiError } from "../api.js";
 import DetailDialog from "../components/DetailDialog.jsx";
+import HealthRecordDialog from "../components/HealthRecordDialog.jsx";
 import FormDialog from "../components/FormDialog.jsx";
 import LoadingState from "../components/LoadingState.jsx";
+
+const inferPetCategory = (species) => {
+  const normalized = String(species || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLocaleLowerCase("sr-Latn")
+    .trim();
+  if (["pas", "macka"].includes(normalized)) return "Kućni ljubimci";
+  if (["papagaj", "zmija", "iguana"].includes(normalized)) return "Egzotični ljubimci";
+  if (["krava", "ovca", "koza", "konj"].includes(normalized)) return "Domaće životinje";
+  return "";
+};
 
 const definitions = {
   owners: {
@@ -25,8 +38,19 @@ const definitions = {
     columns: [["ime", "Ime"], ["vrsta", "Vrsta"], ["rasa", "Rasa"], ["pol", "Pol"], ["datum_rodjenja", "Datum rođenja"], ["tezina", "Težina"]],
     fields: [
       { name: "ime", label: "Ime ljubimca", section: "O ljubimcu", placeholder: "npr. Luna", required: true, maxLength: 255 },
-      { name: "vrsta", label: "Vrsta", section: "O ljubimcu", placeholder: "npr. Pas, mačka", required: true, maxLength: 255 },
-      { name: "rasa", label: "Rasa", section: "O ljubimcu", placeholder: "npr. Zlatni retriver", required: true, maxLength: 255 },
+      { name: "vrsta", label: "Vrsta", section: "O ljubimcu", placeholder: "npr. Pas, mačka", required: true, maxLength: 255,
+        onChange: (value, applyChanges) => {
+          const suggested = inferPetCategory(value);
+          if (suggested) applyChanges({ kategorija: suggested });
+        },
+      },
+      { name: "kategorija", label: "Kategorija životinje", section: "O ljubimcu", type: "select", required: true, options: [
+        { value: "", label: "Odaberite kategoriju" },
+        { value: "Kućni ljubimci", label: "Kućni ljubimci" },
+        { value: "Egzotični ljubimci", label: "Egzotični ljubimci" },
+        { value: "Domaće životinje", label: "Domaće životinje" },
+      ] },
+      { name: "rasa", label: "Rasa", section: "O ljubimcu", placeholder: "npr. Zlatni retriver", required: false, maxLength: 255 },
       { name: "pol", label: "Pol", section: "O ljubimcu", placeholder: "npr. Ženka, mužjak", required: true, maxLength: 255 },
       { name: "datum_rodjenja", label: "Datum rođenja", section: "Dodatne informacije", type: "date", required: true },
       { name: "tezina", label: "Težina (kg)", section: "Dodatne informacije", type: "number", min: 0.01, step: "0.01", placeholder: "npr. 4.5", required: true },
@@ -55,7 +79,7 @@ const definitions = {
     columns: [["naziv", "Naziv leka"], ["cijena", "Cena"]],
     fields: [
       { name: "naziv", label: "Naziv leka", section: "Podaci o leku", placeholder: "Unesite naziv leka", required: true, maxLength: 255 },
-      { name: "cijena", label: "Cena", section: "Podaci o leku", type: "number", min: 0, step: "0.01", placeholder: "0.00", required: true },
+      { name: "cijena", label: "Cena", section: "Podaci o leku", type: "number", min: 0, step: "0.01", placeholder: "0.00", required: true, allowZero: true },
     ],
   },
 };
@@ -75,17 +99,21 @@ export default function ResourcePage({ kind, role, toast }) {
   const canEdit = spec.canEdit && (!spec.adminOnly || admin);
   const canDelete = spec.canDelete && (!spec.adminOnly || admin);
   const [records, setRecords] = useState([]);
+  const [vetAccounts, setVetAccounts] = useState({});
+  const [accountStatusError, setAccountStatusError] = useState("");
   const [owners, setOwners] = useState([]);
   const [ownersLoading, setOwnersLoading] = useState(false);
   const [ownersError, setOwnersError] = useState("");
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [query, setQuery] = useState("");
-  const [sortKey, setSortKey] = useState(spec.columns[0][0]);
-  const [sortDirection, setSortDirection] = useState(1);
+  const [sortKey, setSortKey] = useState(spec.idKey);
+  const [sortDirection, setSortDirection] = useState(-1);
   const [editor, setEditor] = useState(null);
   const [detail, setDetail] = useState(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [accountEditor, setAccountEditor] = useState(null);
+  const [healthPet, setHealthPet] = useState(null);
 
   const fields = useMemo(() => {
     if (kind === "owners" && editor?.mode === "create") {
@@ -111,12 +139,28 @@ export default function ResourcePage({ kind, role, toast }) {
       const result = await spec.resource.list();
       if (!Array.isArray(result)) throw new Error("Server nije vratio očekivanu listu podataka.");
       setRecords(result);
+      if (kind === "vets" && admin) {
+        const accountResults = await Promise.all(result.map(async (vet) => {
+          try {
+            return [String(vet.veterinar_id), await api.vets.account(vet.veterinar_id)];
+          } catch (error) {
+            return [String(vet.veterinar_id), { error: getApiError(error) }];
+          }
+        }));
+        const statuses = Object.fromEntries(accountResults);
+        setVetAccounts(statuses);
+        const firstError = Object.values(statuses).find((status) => status.error);
+        setAccountStatusError(firstError?.error || "");
+      } else {
+        setVetAccounts({});
+        setAccountStatusError("");
+      }
     } catch (error) {
       setLoadError(getApiError(error));
     } finally {
       setLoading(false);
     }
-  }, [spec]);
+  }, [admin, kind, spec]);
 
   const refreshOwners = useCallback(async () => {
     setOwnersLoading(true);
@@ -158,6 +202,11 @@ export default function ResourcePage({ kind, role, toast }) {
     }
   };
 
+  const openHealthRecord = (record) => {
+    setDetail(null);
+    setHealthPet(record);
+  };
+
   const save = async (payload) => {
     try {
       if (editor.mode === "create") await spec.resource.create(payload);
@@ -171,6 +220,32 @@ export default function ResourcePage({ kind, role, toast }) {
       throw new Error(message);
     }
   };
+
+  const saveVetAccount = async (payload) => {
+    if (payload.password !== payload.confirm_password) {
+      throw new Error("Potvrda lozinke mora biti identična početnoj lozinci.");
+    }
+    const accountData = { username: payload.username, password: payload.password };
+    try {
+      const account = await api.vets.createAccount(accountEditor.veterinar_id, accountData);
+      setVetAccounts((current) => ({
+        ...current,
+        [String(accountEditor.veterinar_id)]: { hasAccount: true, ...account },
+      }));
+      setAccountEditor(null);
+      toast("Veterinarski nalog je uspješno kreiran.");
+    } catch (error) {
+      const message = getApiError(error);
+      toast(message, "error");
+      throw new Error(message);
+    }
+  };
+
+  const accountFields = [
+    { name: "username", label: "Korisničko ime", section: "Pristup nalogu", required: true, maxLength: 255, autoComplete: "username" },
+    { name: "password", label: "Početna lozinka", section: "Pristup nalogu", type: "password", required: true, minLength: 8, maxLength: 255, autoComplete: "new-password" },
+    { name: "confirm_password", label: "Potvrda lozinke", section: "Pristup nalogu", type: "password", required: true, minLength: 8, maxLength: 255, autoComplete: "new-password" },
+  ];
 
   const remove = async (record) => {
     const label = record.ime || record.naziv || record.username || spec.singular;
@@ -196,27 +271,56 @@ export default function ResourcePage({ kind, role, toast }) {
     <section className={`panel data-panel ${kind === "pets" ? "pet-data-panel" : ""}`}>
       <div className="table-toolbar"><div><strong>{loading ? "—" : records.length}</strong><span> {spec.title.toLocaleLowerCase()} ukupno</span></div>
         <div className="directory-tools"><label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Pretraži: ${spec.title.toLocaleLowerCase()}…`} aria-label={`Pretraži ${spec.title}`} /></label>
-          <label className="sort-field"><span>Sortiraj</span><select value={sortKey} onChange={(event) => { setSortKey(event.target.value); setSortDirection(1); }}>{spec.columns.map(([field, label]) => <option value={field} key={field}>{label}</option>)}</select><button type="button" className="sort-direction" aria-label="Promeni smer sortiranja" onClick={() => setSortDirection((direction) => direction * -1)}>{sortDirection === 1 ? <ArrowDownWideNarrow size={16} /> : <ArrowUpWideNarrow size={16} />}</button></label>
+          <label className="sort-field"><span>Sortiraj</span><select value={sortKey} onChange={(event) => { setSortKey(event.target.value); setSortDirection(event.target.value === spec.idKey ? -1 : 1); }}><option value={spec.idKey}>Najnoviji dodati</option>{spec.columns.map(([field, label]) => <option value={field} key={field}>{label}</option>)}</select><button type="button" className="sort-direction" aria-label="Promeni smer sortiranja" onClick={() => setSortDirection((direction) => direction * -1)}>{sortDirection === 1 ? <ArrowDownWideNarrow size={16} /> : <ArrowUpWideNarrow size={16} />}</button></label>
         </div>
       </div>
       {loadError && <div className="directory-alert" role="alert"><span>{loadError}</span><button className="button secondary" onClick={refresh}>Pokušaj ponovo</button></div>}
+      {kind === "vets" && admin && accountStatusError && <div className="directory-alert" role="alert"><span>Ne mogu da učitam status jednog ili više naloga: {accountStatusError}</span><button className="button secondary" onClick={refresh}>Pokušaj ponovo</button></div>}
       {kind === "pets" && admin && ownersError && <div className="directory-alert owner-alert" role="alert"><span>Ne mogu da učitam listu vlasnika: {ownersError}</span><button className="button secondary" onClick={refreshOwners}>Pokušaj ponovo</button></div>}
       {loading ? <LoadingState label="Učitavam podatke…" /> : loadError ? <div className="directory-empty"><div className="empty-illustration"><Search size={25} /></div><h3>Podaci trenutno nisu dostupni</h3><p>Proverite vezu sa serverom i pokušajte ponovo.</p><button className="button primary" onClick={refresh}>Osveži podatke</button></div> : visible.length === 0 ? <div className="directory-empty"><div className="empty-illustration"><spec.icon size={25} /></div><h3>{records.length ? "Nema rezultata pretrage" : `Još nema podataka za: ${spec.title.toLocaleLowerCase()}`}</h3><p>{records.length ? "Pokušajte sa drugim pojmom ili promenite filter." : canCreate ? "Dodajte prvi zapis i svi podaci će biti prikazani ovde." : "Aktivni zapisi će se pojaviti na ovom mestu."}</p>{canCreate && !records.length && <button className="button primary" onClick={() => setEditor({ mode: "create", record: {} })}><Plus size={16} /> Dodaj {spec.addLabel}</button>}</div> :
         <div className={`record-grid ${kind === "pets" ? "pet-grid" : ""}`}>{visible.map((record) => {
           const title = kind === "vets" ? `Dr ${record.ime || ""} ${record.prezime || ""}`.trim() : kind === "owners" ? `${record.ime || ""} ${record.prezime || ""}`.trim() : valueFor(record, spec.columns[0][0]);
           const subtitle = kind === "pets" ? (record.vrsta || "Ljubimac") : kind === "vets" ? (record.specijalizacija || "Veterinar") : kind === "owners" ? (record.email || record.username || "Vlasnik ljubimca") : kind === "medicines" ? "Katalog ambulante" : "";
+          const accountStatus = kind === "vets" && admin ? vetAccounts[String(record.veterinar_id)] : null;
           const displayColumns = kind === "owners" ? [["tel", "Telefon"], ["adresa", "Adresa"]] : kind === "pets" ? spec.columns.slice(2) : kind === "vets" ? [["kontakt", "Kontakt"]] : [["cijena", "Cena"]];
           return <article className="record-card" key={record[spec.idKey]}>
-            <div className="record-card-top"><div className={`record-avatar record-avatar-${kind}`}><spec.icon size={20} /></div><span className="record-id">#{record[spec.idKey]}</span><div className="record-actions"><button className="icon-button" title="Pogledaj detalje" aria-label={`Pogledaj detalje: ${title}`} disabled={detailLoading} onClick={() => openDetail(record)}><Eye size={16} /></button>{canEdit && <button className="icon-button" title="Izmeni zapis" aria-label={`Izmeni: ${title}`} onClick={() => setEditor({ mode: "edit", record })}><Pencil size={15} /></button>}{canDelete && <button className="icon-button danger-icon" title="Ukloni zapis" aria-label={`Ukloni: ${title}`} onClick={() => remove(record)}><Trash2 size={16} /></button>}</div></div>
-            <div className="record-card-title"><h2>{title || `${spec.singular} #${record[spec.idKey]}`}</h2><p>{subtitle}</p></div>
+            <div className="record-card-top"><div className={`record-avatar record-avatar-${kind}`}><spec.icon size={20} /></div>{kind !== "pets" && <span className="record-id">#{record[spec.idKey]}</span>}<div className="record-actions"><button className="icon-button" title="Pogledaj detalje" aria-label={`Pogledaj detalje: ${title}`} disabled={detailLoading} onClick={() => openDetail(record)}><Eye size={16} /></button>{canEdit && <button className="icon-button" title="Izmeni zapis" aria-label={`Izmeni: ${title}`} onClick={() => setEditor({ mode: "edit", record })}><Pencil size={15} /></button>}{canDelete && <button className="icon-button danger-icon" title="Ukloni zapis" aria-label={`Ukloni: ${title}`} onClick={() => remove(record)}><Trash2 size={16} /></button>}</div></div>
+            <div className="record-card-title"><h2>{title || (kind === "pets" ? "Ljubimac" : `${spec.singular} #${record[spec.idKey]}`)}</h2><p>{subtitle}</p></div>
+            {kind === "vets" && admin && <div className={`vet-account-status ${accountStatus?.hasAccount ? "created" : ""}`}>
+              <span>{accountStatus?.error ? "Status naloga nije dostupan" : accountStatus?.hasAccount ? "Nalog je kreiran" : accountStatus ? "Nalog nije kreiran" : "Učitavam status naloga…"}</span>
+              {accountStatus && !accountStatus.error && !accountStatus.hasAccount && <button type="button" className="button secondary" onClick={() => setAccountEditor(record)}>Kreiraj nalog</button>}
+            </div>}
             {kind === "pets" && record.rasa && <span className="record-tag">{record.rasa}</span>}
             <div className="record-facts">{displayColumns.map(([field, label]) => <div key={field}><span>{label}</span><strong>{valueFor(record, field)}</strong></div>)}</div>
             <button type="button" className="record-detail-link" onClick={() => openDetail(record)}>Otvori ceo profil <span>→</span></button>
+            {kind === "pets" && <button type="button" className="health-record-link" onClick={() => openHealthRecord(record)}><ClipboardList size={15} /> Zdravstveni karton</button>}
           </article>;
         })}</div>}
       <div className="table-footer">Prikazano {visible.length} od {records.length} {spec.title.toLocaleLowerCase()}</div>
     </section>
     {editor && <FormDialog title={editor.mode === "create" ? `Dodaj ${spec.addLabel}` : `Izmeni podatke · ${editor.record.ime || editor.record.naziv || ""}`} description={editor.mode === "create" ? "Popunite podatke ispod. Možete ih dopuniti i kasnije." : "Ažurirajte podatke i sačuvajte izmene."} fields={fields} initial={editor.record} submitLabel={editor.mode === "create" ? "Sačuvaj zapis" : "Sačuvaj izmene"} onClose={() => setEditor(null)} onSubmit={save} />}
-    {detail && <DetailDialog title={`Podaci · ${spec.singular} #${detail[spec.idKey]}`} record={detail} onClose={() => setDetail(null)} />}
+    {detail && <DetailDialog
+      title={kind === "pets" ? `Podaci · ${detail.ime || "Ljubimac"}` : `Podaci · ${spec.singular} #${detail[spec.idKey]}`}
+      record={detail}
+      extraFields={kind === "vets" && admin ? [{
+        label: "Nalog aplikacije",
+        value: vetAccounts[String(detail.veterinar_id)]?.error ? "Status nije dostupan" : vetAccounts[String(detail.veterinar_id)]?.hasAccount ? "Nalog je kreiran" : "Nalog nije kreiran",
+      }] : []}
+      extraAction={kind === "vets" && admin && vetAccounts[String(detail.veterinar_id)]?.hasAccount === false
+        ? <button type="button" className="button secondary" onClick={() => { setDetail(null); setAccountEditor(detail); }}>Kreiraj nalog</button>
+        : kind === "pets" && role !== "vet"
+          ? <button type="button" className="button secondary" onClick={() => openHealthRecord(detail)}><ClipboardList size={16} /> Zdravstveni karton</button>
+          : null}
+      onClose={() => setDetail(null)}
+    />}
+    {healthPet && <HealthRecordDialog key={healthPet.ljubimac_id} pet={healthPet} onClose={() => setHealthPet(null)} />}
+    {accountEditor && <FormDialog
+      title={`Kreiraj nalog · ${accountEditor.ime} ${accountEditor.prezime}`}
+      description="Postavite korisničko ime i početnu lozinku za prijavu veterinara."
+      fields={accountFields}
+      onClose={() => setAccountEditor(null)}
+      onSubmit={saveVetAccount}
+      submitLabel="Kreiraj nalog"
+    />}
   </section>;
 }
