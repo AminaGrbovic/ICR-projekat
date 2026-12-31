@@ -86,4 +86,30 @@ describe("notification bell", () => {
     await waitFor(() => expect(mockNotificationsApi.markAllRead).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(screen.getByRole("button", { name: "Notifikacije" })).toBeTruthy());
   });
+
+  it("surfaces an unavailable initial unread count instead of hiding the failure", async () => {
+    const toast = vi.fn();
+    mockNotificationsApi.unreadCount.mockRejectedValueOnce(new Error("offline"));
+
+    renderBell(toast);
+
+    await waitFor(() => {
+      expect(toast).toHaveBeenCalledWith("Notifikacije trenutno nisu dostupne.", "error");
+    });
+  });
+
+  it("shows a loading state while the initial unread count is pending", async () => {
+    let resolveCount;
+    mockNotificationsApi.unreadCount.mockReturnValueOnce(new Promise((resolve) => {
+      resolveCount = resolve;
+    }));
+
+    renderBell();
+
+    expect(screen.getByRole("button", { name: "Notifikacije" }).getAttribute("aria-busy")).toBe("true");
+    resolveCount({ unreadCount: 0 });
+    await waitFor(() => {
+      expect(screen.getByRole("button", { name: "Notifikacije" }).getAttribute("aria-busy")).toBe("false");
+    });
+  });
 });

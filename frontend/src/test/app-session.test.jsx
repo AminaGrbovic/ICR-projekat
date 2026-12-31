@@ -12,15 +12,21 @@ vi.mock("../pages/Dashboard.jsx", () => ({
   default: ({ session }) => <div>dashboard for {session.role}</div>,
 }));
 vi.mock("../pages/ProfilePage.jsx", () => ({
-  default: ({ onPasswordChanged }) => (
+  default: ({ onPasswordChanged, onLogout }) => (
     <div>
       <button onClick={() => {}}>Simulate unsuccessful password change</button>
       <button onClick={onPasswordChanged}>Simulate successful password change</button>
+      <button onClick={onLogout}>Simulate profile logout</button>
     </div>
   ),
 }));
 vi.mock("../pages/VetProfilePage.jsx", () => ({
-  default: ({ onPasswordChanged }) => <button onClick={onPasswordChanged}>Change veterinarian password</button>,
+  default: ({ onPasswordChanged, onLogout }) => (
+    <div>
+      <button onClick={onPasswordChanged}>Change veterinarian password</button>
+      <button onClick={onLogout}>Simulate profile logout</button>
+    </div>
+  ),
 }));
 vi.mock("../pages/ResourcePage.jsx", () => ({ default: () => <div>resource</div> }));
 vi.mock("../pages/ReservationPage.jsx", () => ({ default: () => <div>reservations</div> }));
@@ -54,6 +60,14 @@ function seedVetSession() {
   localStorage.setItem("vet-session", JSON.stringify({
     role: "vet",
     user: { username: "ana", ime: "Ana" },
+  }));
+}
+
+function seedAdminSession() {
+  localStorage.setItem("vet-token", "admin-session-token");
+  localStorage.setItem("vet-session", JSON.stringify({
+    role: "admin",
+    user: { username: "admin" },
   }));
 }
 
@@ -106,13 +120,61 @@ describe("application session", () => {
 
   it("shows the veterinarian navigation and blocks owner-only routes", () => {
     seedVetSession();
-    render(<MemoryRouter initialEntries={["/pets"]}><App /></MemoryRouter>);
+    const { container } = render(<MemoryRouter initialEntries={["/pets"]}><App /></MemoryRouter>);
 
     expect(screen.getByText("dashboard for vet")).toBeTruthy();
     expect(screen.getAllByRole("link", { name: "Termini" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Moj profil" }).length).toBeGreaterThan(0);
     expect(screen.queryByRole("link", { name: "Ljubimci" })).toBeNull();
     expect(screen.queryByRole("link", { name: "Veterinari" })).toBeNull();
+    expect([...container.querySelectorAll(".mobile-nav-links a")].map((link) => link.textContent)).toEqual([
+      "Pregled", "Termini", "Moj profil",
+    ]);
+    expect(container.querySelector(".mobile-nav-logout")).toBeNull();
+  });
+
+  it("keeps the requested mobile links without a mobile logout item", () => {
+    seedSession();
+    const { container } = render(<MemoryRouter initialEntries={["/dashboard"]}><App /></MemoryRouter>);
+
+    const mobileLinks = [...container.querySelector(".mobile-nav-links").querySelectorAll("a")];
+    expect(mobileLinks.map((link) => link.textContent)).toEqual([
+      "Pregled", "Ljubimci", "Veterinari", "Termini", "Moj profil",
+    ]);
+    expect(container.querySelector(".mobile-nav-logout")).toBeNull();
+  });
+
+  it("lets administrators log out from the mobile username", () => {
+    seedAdminSession();
+    render(<MemoryRouter initialEntries={["/dashboard"]}><App /><LocationProbe /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Odjavi se, admin" }));
+
+    expect(screen.getByTestId("current-path").textContent).toBe("/login");
+    expect(localStorage.getItem("vet-token")).toBeNull();
+    expect(localStorage.getItem("vet-session")).toBeNull();
+  });
+
+  it("logs owners out from the profile page using the shared session cleanup", () => {
+    seedSession();
+    render(<MemoryRouter initialEntries={["/profile"]}><App /><LocationProbe /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Simulate profile logout" }));
+
+    expect(screen.getByTestId("current-path").textContent).toBe("/login");
+    expect(localStorage.getItem("vet-token")).toBeNull();
+    expect(localStorage.getItem("vet-session")).toBeNull();
+  });
+
+  it("logs veterinarians out from the profile page using the shared session cleanup", () => {
+    seedVetSession();
+    render(<MemoryRouter initialEntries={["/profile"]}><App /><LocationProbe /></MemoryRouter>);
+
+    fireEvent.click(screen.getByRole("button", { name: "Simulate profile logout" }));
+
+    expect(screen.getByTestId("current-path").textContent).toBe("/login");
+    expect(localStorage.getItem("vet-token")).toBeNull();
+    expect(localStorage.getItem("vet-session")).toBeNull();
   });
 
   it("redirects an expired veterinarian session to the shared login", () => {

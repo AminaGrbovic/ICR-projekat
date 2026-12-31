@@ -46,6 +46,7 @@ export default function NotificationBell({ role, toast }) {
   const rootRef = useRef(null);
   const isOpenRef = useRef(false);
   const requestIdRef = useRef(0);
+  const countErrorReportedRef = useRef(false);
   const loadListRef = useRef(null);
   const refreshCountRef = useRef(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -53,14 +54,14 @@ export default function NotificationBell({ role, toast }) {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [total, setTotal] = useState(0);
+  const [countLoading, setCountLoading] = useState(true);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
   const refreshCount = useCallback(async () => {
-    const result = await api.notifications.unreadCount();
-    setUnreadCount(result.unreadCount);
+    return api.notifications.unreadCount();
   }, []);
 
   const loadList = useCallback(async (nextFilter = filter, offset = 0, append = false) => {
@@ -93,10 +94,24 @@ export default function NotificationBell({ role, toast }) {
     let active = true;
     const refresh = async () => {
       if (!active || document.visibilityState === "hidden") return;
+      setCountLoading(true);
       try {
-        await refreshCountRef.current?.();
-      } catch {
-        if (active && isOpenRef.current) setError("Notifikacije trenutno nisu dostupne. Pokušajte ponovo.");
+        const result = await refreshCountRef.current?.();
+        if (active && result) {
+          setUnreadCount(result.unreadCount);
+          countErrorReportedRef.current = false;
+        }
+      } catch (requestError) {
+        if (active) {
+          const message = getApiError(requestError);
+          setError(message);
+          if (!isOpenRef.current && !countErrorReportedRef.current) {
+            toast(message, "error");
+            countErrorReportedRef.current = true;
+          }
+        }
+      } finally {
+        if (active) setCountLoading(false);
       }
       if (active && isOpenRef.current) await loadListRef.current?.();
     };
@@ -201,11 +216,12 @@ export default function NotificationBell({ role, toast }) {
       className="notification-bell-button"
       type="button"
       aria-label={unreadCount ? `Notifikacije, ${unreadCount} nepročitanih` : "Notifikacije"}
+      aria-busy={countLoading}
       aria-expanded={isOpen}
       aria-controls="notification-panel"
       onClick={togglePanel}
     >
-      <Bell size={19} aria-hidden="true" />
+      <Bell className={countLoading ? "spin" : undefined} size={19} aria-hidden="true" />
       {unreadCount > 0 && <span className="notification-badge">{unreadCount > 99 ? "99+" : unreadCount}</span>}
     </button>
     {isOpen && <section className="notification-panel" id="notification-panel" role="dialog" aria-modal="false" aria-labelledby="notification-heading">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { KeyRound, UserRound } from "lucide-react";
+import { KeyRound, LogOut, UserRound } from "lucide-react";
 import api, { getApiError } from "../api.js";
 import LoadingState from "../components/LoadingState.jsx";
 import PasswordInput from "../components/PasswordInput.jsx";
@@ -13,7 +13,7 @@ const profileFields = [
   ["username", "Korisničko ime"],
 ];
 
-export default function VetProfilePage({ toast, onPasswordChanged }) {
+export default function VetProfilePage({ toast, onPasswordChanged, onLogout }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -123,5 +123,10 @@ export default function VetProfilePage({ toast, onPasswordChanged }) {
         </form>
       </section>
     </>}
+    <div className="profile-logout-actions">
+      <button type="button" className="button secondary" onClick={() => onLogout()}>
+        <LogOut size={17} /> Odjavi se
+      </button>
+    </div>
   </section>;
 }

@@ -2,9 +2,13 @@ import axios from "axios";
 
 export const apiBaseUrl = (import.meta.env.VITE_API_URL || "/api").replace(/\/+$/, "");
 const http = axios.create({ baseURL: apiBaseUrl, headers: { "Content-Type": "application/json" } });
+const inFlightGetRequests = new Map();
+const getRetryDelayMs = 250;
 
 http.interceptors.request.use((config) => {
-  const token = localStorage.getItem("vet-token");
+  const token = Object.prototype.hasOwnProperty.call(config, "pawsSessionToken")
+    ? config.pawsSessionToken
+    : localStorage.getItem("vet-token");
   if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
 });
@@ -16,9 +20,18 @@ http.interceptors.response.use(
     const url = config?.url;
     const path = url ? new URL(url, window.location.origin).pathname : "";
     const isPublicRoute = ["/login", "/owners/register", "/health", "/public/vets-count"].includes(path);
-    const hasAuthorization = Boolean(config?.headers?.Authorization || config?.headers?.authorization);
+    const authorization = config?.headers?.Authorization
+      || config?.headers?.authorization
+      || config?.headers?.get?.("Authorization")
+      || "";
+    const requestToken = /^Bearer\s+(.+)$/i.exec(authorization)?.[1];
 
-    if (error.response?.status === 401 && hasAuthorization && !isPublicRoute) {
+    if (
+      error.response?.status === 401
+      && requestToken
+      && requestToken === localStorage.getItem("vet-token")
+      && !isPublicRoute
+    ) {
       window.dispatchEvent(new Event("paws:session-expired"));
     }
 
@@ -74,7 +87,42 @@ export function getApiError(error) {
   return "Radnja trenutno nije dostupna. Pokušajte ponovo.";
 }
 
-const request = (method, url, data) => http.request({ method, url, data }).then(({ data: result }) => result);
+const requestGet = async (url, data, sessionToken) => {
+  const config = { method: "get", url, data, pawsSessionToken: sessionToken };
+  try {
+    const { data: result } = await http.request(config);
+    return result;
+  } catch (error) {
+    const status = error?.response?.status;
+    const isTransient = !error?.response || (status >= 500 && status < 600);
+    if (!isTransient || localStorage.getItem("vet-token") !== sessionToken) throw error;
+
+    await new Promise((resolve) => setTimeout(resolve, getRetryDelayMs));
+    if (localStorage.getItem("vet-token") !== sessionToken) throw error;
+
+    const { data: result } = await http.request(config);
+    return result;
+  }
+};
+
+const request = (method, url, data) => {
+  if (method.toLowerCase() !== "get") {
+    return http.request({ method, url, data }).then(({ data: result }) => result);
+  }
+
+  const sessionToken = localStorage.getItem("vet-token");
+  const key = JSON.stringify([url, data ?? null, sessionToken]);
+  const existingRequest = inFlightGetRequests.get(key);
+  if (existingRequest) return existingRequest;
+
+  const pendingRequest = Promise.resolve().then(() => requestGet(url, data, sessionToken));
+  inFlightGetRequests.set(key, pendingRequest);
+  const clearPendingRequest = () => {
+    if (inFlightGetRequests.get(key) === pendingRequest) inFlightGetRequests.delete(key);
+  };
+  pendingRequest.then(clearPendingRequest, clearPendingRequest);
+  return pendingRequest;
+};
 const queryString = (filters = {}) => {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) {
