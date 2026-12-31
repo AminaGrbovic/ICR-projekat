@@ -21,6 +21,7 @@ import api, { getApiError } from "../api.js";
 describe("API error and session handling", () => {
   beforeEach(() => {
     localStorage.clear();
+    mockHttp.request.mockClear();
   });
 
   it("formats field-level API validation errors", () => {
@@ -42,6 +43,7 @@ describe("API error and session handling", () => {
 
   it("dispatches session expiry only for authenticated private 401 responses", async () => {
     const [, rejectResponse] = mockHttp.interceptors.response.use.mock.calls[0];
+    localStorage.setItem("vet-token", "token");
     const expired = vi.fn();
     window.addEventListener("paws:session-expired", expired);
     const privateError = {
@@ -78,6 +80,13 @@ describe("API error and session handling", () => {
       response: { status: 401 },
     };
     await expect(rejectResponse(sharedLoginError)).rejects.toBe(sharedLoginError);
+    expect(expired).toHaveBeenCalledTimes(1);
+
+    const staleSessionError = {
+      config: { url: "/pets", headers: { Authorization: "Bearer previous-token" } },
+      response: { status: 401 },
+    };
+    await expect(rejectResponse(staleSessionError)).rejects.toBe(staleSessionError);
     expect(expired).toHaveBeenCalledTimes(1);
     window.removeEventListener("paws:session-expired", expired);
   });
@@ -123,5 +132,61 @@ describe("API error and session handling", () => {
       ["patch", "/notifications/65b123456789012345678901/read"],
       ["patch", "/notifications/read-all"],
     ]);
+  });
+
+  it("shares simultaneous GET requests made with the same session token", async () => {
+    localStorage.setItem("vet-token", "owner-session-token");
+    let resolveRequest;
+    mockHttp.request.mockImplementationOnce(() => new Promise((resolve) => {
+      resolveRequest = resolve;
+    }));
+
+    const firstRequest = api.notifications.unreadCount();
+    const secondRequest = api.notifications.unreadCount();
+    await Promise.resolve();
+
+    expect(mockHttp.request).toHaveBeenCalledTimes(1);
+    resolveRequest({ data: { unreadCount: 3 } });
+    await expect(Promise.all([firstRequest, secondRequest])).resolves.toEqual([
+      { unreadCount: 3 },
+      { unreadCount: 3 },
+    ]);
+  });
+
+  it("retries one transient GET server failure", async () => {
+    localStorage.setItem("vet-token", "current-token");
+    const serverError = Object.assign(new Error("Unavailable"), {
+      response: { status: 503 },
+    });
+    mockHttp.request.mockRejectedValueOnce(serverError)
+      .mockResolvedValueOnce({ data: { unreadCount: 1 } });
+
+    await expect(api.notifications.unreadCount()).resolves.toEqual({ unreadCount: 1 });
+    expect(mockHttp.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("uses the current token or pins the token captured for a GET", () => {
+    const [prepareRequest] = mockHttp.interceptors.request.use.mock.calls[0];
+    localStorage.setItem("vet-token", "current-token");
+
+    expect(prepareRequest({ headers: {} }).headers.Authorization).toBe("Bearer current-token");
+    expect(prepareRequest({
+      headers: {},
+      pawsSessionToken: "captured-token",
+    }).headers.Authorization).toBe("Bearer captured-token");
+  });
+
+  it("does not retry a GET after the session token changes", async () => {
+    localStorage.setItem("vet-token", "previous-token");
+    const serverError = Object.assign(new Error("Unavailable"), {
+      response: { status: 503 },
+    });
+    mockHttp.request.mockImplementationOnce(() => {
+      localStorage.setItem("vet-token", "new-token");
+      return Promise.reject(serverError);
+    });
+
+    await expect(api.notifications.unreadCount()).rejects.toBe(serverError);
+    expect(mockHttp.request).toHaveBeenCalledTimes(1);
   });
 });

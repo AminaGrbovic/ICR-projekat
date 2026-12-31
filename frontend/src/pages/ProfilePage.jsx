@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import { Save, UserRound, KeyRound } from "lucide-react";
+import { Save, UserRound, KeyRound, LogOut } from "lucide-react";
 import api, { getApiError } from "../api.js";
 import LoadingState from "../components/LoadingState.jsx";
 import { handleFormEnter } from "../utils/keyboardNavigation.js";
@@ -19,7 +19,7 @@ const emptyValues = Object.fromEntries(
   fields.map(([key]) => [key, ""])
 );
 
-export default function ProfilePage({ toast, onPasswordChanged }) {
+export default function ProfilePage({ toast, onPasswordChanged, onLogout }) {
   const [values, setValues] = useState(emptyValues);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -325,6 +325,11 @@ export default function ProfilePage({ toast, onPasswordChanged }) {
           </form>
         </section>
       )}
+      <div className="profile-logout-actions">
+        <button type="button" className="button secondary" onClick={() => onLogout()}>
+          <LogOut size={17} /> Odjavi se
+        </button>
+      </div>
     </section>
   );
 }

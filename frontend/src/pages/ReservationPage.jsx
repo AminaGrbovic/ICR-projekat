@@ -182,6 +182,24 @@ export default function ReservationPage({ role, toast }) {
   const today = new Date(clockNow);
   const [visibleYear, setVisibleYear] = useState(today.getFullYear());
   const [visibleMonth, setVisibleMonth] = useState(today.getMonth());
+  const [isMobileViewport, setIsMobileViewport] = useState(
+    () => window.matchMedia?.("(max-width: 600px)").matches ?? false
+  );
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia?.("(max-width: 600px)");
+    if (!mediaQuery) return undefined;
+
+    const updateViewport = (event) => setIsMobileViewport(event.matches);
+    updateViewport(mediaQuery);
+    if (mediaQuery.addEventListener) {
+      mediaQuery.addEventListener("change", updateViewport);
+      return () => mediaQuery.removeEventListener("change", updateViewport);
+    }
+
+    mediaQuery.addListener(updateViewport);
+    return () => mediaQuery.removeListener(updateViewport);
+  }, []);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -836,17 +854,19 @@ export default function ReservationPage({ role, toast }) {
           <button className="button secondary today-button" onClick={goToday}>Danas</button>
         </div>
         <div className="calendar-tools">
-          <label className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isVet || isAdmin ? "Pretraži po ljubimcu, vlasniku ili datumu" : "Pretraži po ljubimcu, veterinaru ili datumu"} aria-label="Pretraži termine" />
+          <label className="search-field"><Search size={17} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={isMobileViewport ? "Pretraži termine" : isVet || isAdmin ? "Pretraži po ljubimcu, vlasniku ili datumu" : "Pretraži po ljubimcu, veterinaru ili datumu"} aria-label="Pretraži termine" />
             {search && <button type="button" className="search-clear" onClick={() => setSearch("")} aria-label="Obriši tekst pretrage" title="Obriši pretragu"><X size={16} /></button>}
           </label>
-          {!isVet && <select className="calendar-vet-filter" value={vetFilter} onChange={(event) => setVetFilter(event.target.value)} aria-label="Filter veterinar">
-            <option value="">Svi veterinari</option>
-            {vets.map((vet) => <option value={vet.veterinar_id} key={vet.veterinar_id}>Dr {vet.ime} {vet.prezime}</option>)}
-          </select>}
-          <select className="calendar-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter statusa">
-            <option value="">Svi statusi</option>
-            {Object.entries(reservationStatusLabels).map(([status, label]) => <option value={status} key={status}>{label}</option>)}
-          </select>
+          <div className={`calendar-filter-row ${isVet ? "single-filter" : ""}`}>
+            {!isVet && <select className="calendar-vet-filter" value={vetFilter} onChange={(event) => setVetFilter(event.target.value)} aria-label="Filter veterinar">
+              <option value="">Svi veterinari</option>
+              {vets.map((vet) => <option value={vet.veterinar_id} key={vet.veterinar_id}>Dr {vet.ime} {vet.prezime}</option>)}
+            </select>}
+            <select className="calendar-status-filter" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} aria-label="Filter statusa">
+              <option value="">Svi statusi</option>
+              {Object.entries(reservationStatusLabels).map(([status, label]) => <option value={status} key={status}>{label}</option>)}
+            </select>
+          </div>
           <div className="view-switch" aria-label="Izbor prikaza">
             <button className={view === "calendar" ? "active" : ""} onClick={() => setView("calendar")} title="Kalendar" aria-label="Kalendar" aria-pressed={view === "calendar"}><Grid2X2 size={18} /><span>Kalendar</span></button>
             <button className={view === "table" ? "active" : ""} onClick={() => setView("table")} title="Lista" aria-label="Lista" aria-pressed={view === "table"}><List size={18} /><span>Lista</span></button>
