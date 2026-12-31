@@ -41,6 +41,13 @@ function login(body) {
   return errors;
 }
 
+function createVetAccount(body) {
+  const errors = {};
+  requiredString(body, "username", errors, { max: 255 });
+  requiredString(body, "password", errors, { min: 8, max: 255 });
+  return errors;
+}
+
 function updateOwner(body) {
   const errors = {};
   for (const field of ["ime", "prezime", "adresa", "tel", "email", "username"]) {
@@ -88,4 +95,4 @@ function changePassword(body) {
   return errors;
 }
 
-export default { registerOwner, login, updateOwner, changePassword };
+export default { registerOwner, login, createVetAccount, updateOwner, changePassword };

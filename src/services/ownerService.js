@@ -4,6 +4,7 @@ import Pet from "../models/Pet.js";
 import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
+import usernameService from "./usernameService.js";
 
 const { assertDatabaseReady, notFound } = errors;
 const { idFromParam } = ids;
@@ -55,24 +56,20 @@ async function update(value, data) {
     values.email = values.email.toLowerCase();
   }
   const duplicateErrors = {};
-  for (const field of ["email", "username"]) {
-    if (
-      values[field] !== undefined &&
-      (await Owner.exists(
-        field === "email"
-          ? {
-              email: new RegExp(`^${values.email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
-              _id: { $ne: owner._id },
-            }
-          : { [field]: values[field], _id: { $ne: owner._id } }
-      ))
-    ) {
-      duplicateErrors[field] = [
-        field === "email"
-          ? "Email adresa je već registrovana."
-          : "Korisničko ime već postoji.",
-      ];
-    }
+  if (
+    values.email !== undefined &&
+    (await Owner.exists({
+      email: new RegExp(`^${values.email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, "i"),
+      _id: { $ne: owner._id },
+    }))
+  ) {
+    duplicateErrors.email = ["Email adresa je već registrovana."];
+  }
+  if (
+    values.username !== undefined &&
+    (await usernameService.findAccountRoles(values.username, { excludeOwnerId: owner._id })).length
+  ) {
+    duplicateErrors.username = ["Korisničko ime već postoji."];
   }
   if (Object.keys(duplicateErrors).length) {
     throw errors.validationError(duplicateErrors);

@@ -4,15 +4,16 @@ import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
 import Reservation from "../models/Reservation.js";
+import petCategories from "../config/petCategories.js";
 
 const { assertDatabaseReady, AppError, notFound } = errors;
 const { idFromParam } = ids;
 const { createRecord, pick } = shared;
 
 
-function validatePetValues(values, isCreate) {
+function validatePetValues(values, isCreate, existingPet = null) {
   const requiredStrings = isCreate
-    ? ["ime", "vrsta", "rasa", "pol", "datum_rodjenja"]
+    ? ["ime", "vrsta", "pol", "datum_rodjenja"]
     : [];
 
   const fieldErrors = {};
@@ -38,6 +39,25 @@ function validatePetValues(values, isCreate) {
     (typeof values.vrsta !== "string" || values.vrsta.trim() === "")
   ) {
     fieldErrors.vrsta = ["Vrsta ne može biti prazna."];
+  }
+
+  const species = values.vrsta || existingPet?.vrsta;
+  const category = values.kategorija === undefined
+    ? existingPet?.kategorija
+    : values.kategorija;
+  if (isCreate || (existingPet && !existingPet.kategorija && Object.hasOwn(values, "kategorija"))) {
+    if (typeof category !== "string" || !petCategories.VALUES.includes(category.trim())) {
+      fieldErrors.kategorija = ["Kategorija životinje je obavezna."];
+    }
+  }
+  if (typeof category === "string" && category.trim()) {
+    if (!petCategories.VALUES.includes(category.trim())) {
+      fieldErrors.kategorija = ["Odaberite jednu od ponuđenih kategorija životinja."];
+    } else if (petCategories.hasKnownSpeciesMismatch(species, category.trim())) {
+      fieldErrors.kategorija = ["Izabrana vrsta i kategorija nisu usklađene."];
+    } else {
+      values.kategorija = category.trim();
+    }
   }
 
   // Posebna validacija težine
@@ -101,7 +121,15 @@ const fields = [
   "datum_rodjenja",
   "tezina",
   "vlasnik_id",
+  "kategorija",
 ];
+
+function withDerivedCategory(pet) {
+  if (!pet) return pet;
+  const value = typeof pet.toObject === "function" ? pet.toObject() : { ...pet };
+  if (!value.kategorija) value.kategorija = petCategories.infer(value.vrsta) || null;
+  return value;
+}
 
 async function getAll(auth) {
   assertDatabaseReady();
@@ -109,7 +137,8 @@ async function getAll(auth) {
   if (auth.role !== "admin") {
     query.vlasnik_id = auth.user.vlasnik_id;
   }
-  return Pet.find(query);
+  const pets = await Pet.find(query);
+  return pets.map(withDerivedCategory);
 }
 
 async function findActive(value) {
@@ -130,7 +159,7 @@ async function getById(value, auth) {
     throw notFound("Pet not found");
   }
   checkOwnership(pet, auth);
-  return pet;
+  return withDerivedCategory(pet);
 }
 
 async function update(value, data, auth) {
@@ -141,13 +170,13 @@ async function update(value, data, auth) {
   }
   checkOwnership(pet, auth);
   const values = pick(data, fields);
-  validatePetValues(values, false);
+  validatePetValues(values, false, pet);
   if (auth.role !== "admin") {
     delete values.vlasnik_id;
   }
   Object.assign(pet, values);
   await pet.save();
-  return pet;
+  return withDerivedCategory(pet);
 }
 
 async function remove(value, auth) {
@@ -183,10 +212,11 @@ async function create(data, auth) {
   } else {
     values.vlasnik_id = auth.user.vlasnik_id;
   }
-  return createRecord(Pet, "pets", "ljubimac_id", {
+  const pet = await createRecord(Pet, "pets", "ljubimac_id", {
     ...values,
     status: 1,
   });
+  return withDerivedCategory(pet);
 }
 
 export default { getAll, getById, update, remove, create };

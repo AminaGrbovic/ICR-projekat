@@ -1,4 +1,5 @@
 import database from "../config/database.js";
+import reservationStatuses from "../config/reservationStatuses.js";
 
 const { mongoose } = database;
 
@@ -10,9 +11,22 @@ const reservationSchema = new mongoose.Schema(
     vlasnik_id: { type: Number, required: true, min: 1 },
     veterinar_id: { type: Number, required: true, min: 1 },
     ljubimac_id: { type: Number, required: true, min: 1 },
+    status: {
+      type: String,
+      enum: Object.values(reservationStatuses).filter((value) => typeof value === "string"),
+      default: reservationStatuses.CONFIRMED,
+    },
+    cancelledAt: Date,
+    cancellationReason: { type: String, trim: true, maxlength: 255 },
+    cancelledByRole: { type: String, enum: ["owner", "admin"] },
+    cancelledById: Number,
+    statusChangedAt: Date,
+    statusChangedByRole: { type: String, enum: ["owner", "admin", "vet"] },
+    statusChangedById: Number,
   },
   {
-    timestamps: false,
+    timestamps: true,
+    autoIndex: false,
     toJSON: {
       virtuals: true,
       transform: (_doc, value) => {
@@ -43,7 +57,27 @@ reservationSchema.virtual("vet", {
   justOne: true,
 });
 
-reservationSchema.index({ veterinar_id: 1, datum: 1 }, { unique: true });
+reservationSchema.index(
+  { veterinar_id: 1, datum: 1 },
+  {
+    name: "active_veterinarian_appointment_unique",
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["PENDING", "CONFIRMED"] }
+    }
+  }
+);
+
+reservationSchema.index(
+  { ljubimac_id: 1, datum: 1 },
+  {
+    name: "ljubimac_id_1_datum_1",
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ["PENDING", "CONFIRMED"] }
+    }
+  }
+);
 
 export default
   mongoose.models.Reservation ||

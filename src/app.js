@@ -36,7 +36,7 @@ app.use(
     limit: 60,
     standardHeaders: true,
     legacyHeaders: false,
-    handler: (_req, res) => res.status(429).json({ message: "Too Many Attempts." }),
+    handler: (_req, res) => res.status(429).json({ message: "Previše pokušaja. Pokušajte ponovo kasnije." }),
   })
 );
 
@@ -50,7 +50,7 @@ app.use("/api", api);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 
 app.use((_req, res) => {
-  res.status(404).json({ message: "Not Found" });
+  res.status(404).json({ message: "Traženi podatak nije pronađen." });
 });
 
 app.use((error, _req, res, next) => {

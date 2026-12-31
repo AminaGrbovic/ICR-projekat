@@ -46,6 +46,8 @@ a { color: inherit; text-decoration: none; }
 .brand-mark { display: inline-flex; height: 35px; width: 35px; align-items: center; justify-content: center; border-radius: 12px; color: #fff; background: var(--pink); box-shadow: 0 5px 13px #ec489944; }
 .clinic-label { margin: 46px 13px 13px; color: #ad9da8; font-size: 9px; font-weight: 600; letter-spacing: 1.5px; }
 .side-nav { display: grid; gap: 6px; }
+.desktop-nav-links { display: grid; gap: 6px; }
+.mobile-nav-links { display: none; }
 .nav-link { display: flex; align-items: center; gap: 13px; min-height: 46px; padding: 0 13px; border-radius: 11px; color: #786b75; font-size: 12px; font-weight: 500; transition: background .2s ease, color .2s ease, transform .2s ease; }
 .nav-link:hover { color: var(--pink-dark); background: #fdf7fa; transform: translateX(2px); }
 .nav-link.active { color: var(--pink-dark); background: var(--pink-soft); font-weight: 600; }
@@ -65,6 +67,37 @@ a { color: inherit; text-decoration: none; }
 .topbar-divider { color: #d3c7d0; }
 .topbar-user { color: #5e4d59; font-size: 10px; font-weight: 500; }
 .topbar-user-area { display: flex; align-items: center; gap: 8px; }
+.notification-bell { position: relative; }
+.notification-bell-button { position: relative; display: grid; width: 40px; height: 40px; place-items: center; border: 0; border-radius: 12px; color: #806174; background: transparent; cursor: pointer; transition: color .18s ease, background .18s ease; }
+.notification-bell-button:hover { color: var(--pink-dark); background: var(--pink-soft); }
+.notification-bell-button:focus-visible, .notification-close:focus-visible, .notification-filters button:focus-visible, .notification-read-all:focus-visible, .notification-item:focus-visible, .notification-load-more:focus-visible { outline: 3px solid #d88aaa; outline-offset: 2px; }
+.notification-badge { position: absolute; top: 0; right: 0; min-width: 17px; height: 17px; padding: 0 4px; border: 2px solid #fff; border-radius: 12px; color: #fff; background: #a83b68; font-size: 10px; font-weight: 700; line-height: 13px; text-align: center; }
+.notification-panel { position: absolute; top: calc(100% + 10px); right: 0; z-index: 40; display: flex; width: min(440px, calc(100vw - 24px)); max-height: min(70vh, 620px); flex-direction: column; overflow: hidden; border: 1px solid #eadce4; border-radius: 18px; background: #fff; box-shadow: 0 18px 48px rgba(58, 34, 49, .2); }
+.notification-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 19px 20px 14px; border-bottom: 1px solid #f1e8ed; }
+.notification-panel-heading h2 { margin: 0 0 4px; color: #443341; font-size: 18px; }
+.notification-panel-heading span { color: #786675; font-size: 13px; }
+.notification-close { display: grid; width: 34px; height: 34px; flex: 0 0 34px; place-items: center; border: 0; border-radius: 10px; color: #766371; background: transparent; cursor: pointer; }
+.notification-close:hover { background: #f8f1f5; }
+.notification-panel-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; }
+.notification-filters { display: flex; gap: 5px; }
+.notification-filters button, .notification-read-all, .notification-load-more { min-height: 34px; padding: 6px 10px; border: 0; border-radius: 9px; color: #665461; background: transparent; font-size: 13px; cursor: pointer; }
+.notification-filters button.active { color: #873e60; background: #f8eaf1; font-weight: 600; }
+.notification-read-all { color: #8c4665; text-align: right; }
+.notification-read-all:hover:not(:disabled), .notification-load-more:hover:not(:disabled) { background: #f8f1f5; }
+.notification-read-all:disabled, .notification-load-more:disabled { cursor: not-allowed; opacity: .55; }
+.notification-error { margin: 0 16px 10px; padding: 9px 11px; border-radius: 8px; color: #8d293a; background: #fff0f1; font-size: 13px; line-height: 1.4; }
+.notification-list { min-height: 100px; overflow-y: auto; overscroll-behavior: contain; }
+.notification-empty { margin: 0; padding: 28px 20px; color: #786b75; font-size: 14px; text-align: center; }
+.notification-item { position: relative; display: flex; width: 100%; align-items: flex-start; gap: 12px; padding: 14px 18px; border: 0; border-top: 1px solid #f4edf1; color: inherit; background: #fff; cursor: pointer; text-align: left; }
+.notification-item:hover { background: #fcf8fa; }
+.notification-item.unread { background: #fffafd; }
+.notification-item-icon { display: grid; width: 36px; height: 36px; flex: 0 0 36px; place-items: center; border-radius: 11px; color: #9e4e71; background: #f8eaf1; }
+.notification-item-copy { display: flex; min-width: 0; flex: 1; flex-direction: column; gap: 4px; padding-right: 4px; }
+.notification-item-copy strong { color: #43323f; font-size: 14px; line-height: 1.4; }
+.notification-item-copy > span { color: #62545e; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.notification-item-copy time { color: #857782; font-size: 12px; }
+.notification-unread-dot { width: 8px; height: 8px; flex: 0 0 8px; margin-top: 6px; border-radius: 50%; background: #aa416b; }
+.notification-load-more { display: block; width: calc(100% - 24px); margin: 8px 12px 12px; color: #8c4665; font-weight: 600; }
 .logout-icon-button { display: none; }
 .mobile-nav-logout { display: none; padding: 0; border: 0; background: transparent; }
 .mobile-brand { display: none; }
@@ -91,7 +124,9 @@ a { color: inherit; text-decoration: none; }
 .sparkle-a { top: 13px; right: 18px; font-size: 25px; }
 .sparkle-b { bottom: 20px; left: 3px; font-size: 20px; }
 .metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px; margin-top: 18px; }
-.metric-card { display: flex; min-height: 91px; align-items: center; gap: 12px; padding: 16px; border: 1px solid #f1e8ee; border-radius: 14px; background: #fff; box-shadow: 0 7px 20px #77375408; }
+.metric-card { display: flex; min-height: 91px; align-items: center; gap: 12px; padding: 16px; border: 1px solid #f1e8ee; border-radius: 14px; background: #fff; box-shadow: 0 7px 20px #77375408; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.metric-card:hover { border-color: var(--bubblegum); box-shadow: 0 10px 24px rgba(165,81,102,.14); transform: translateY(-2px); }
+.metric-card:focus-visible { outline: 3px solid var(--ruby-petals); outline-offset: 3px; }
 .metric-icon, .quick-icon { display: grid; width: 39px; height: 39px; flex: 0 0 39px; place-items: center; border-radius: 12px; }
 .metric-icon.rose, .quick-icon.rose { color: #d94d91; background: #fce6f1; }
 .metric-icon.peach { color: #d5805b; background: #fff0e8; }
@@ -205,7 +240,12 @@ tbody tr:hover { background: #fffafd; }
 .appointment-meta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; }
 .appointment-meta span { display: inline-flex; align-items: center; gap: 4px; color: #93838e; font-size: 8px; }
 .appointment-meta svg { color: #cf77a1; }
-.cancel-visit { margin-left: auto; }
+.cancel-visit { width: auto; min-width: 31px; padding: 0 8px; margin-left: auto; }
+.cancel-label { display: none; }
+@media (min-width: 721px) {
+  .cancel-visit { height: 40px; gap: 6px; }
+  .cancel-label { display: inline; font-size: 12px; font-weight: 700; }
+}
 .info-banner { display: flex; align-items: center; gap: 9px; margin: -7px 0 17px; padding: 11px 14px; border: 1px solid #f4dfeb; border-radius: 10px; color: #926b82; background: #fff7fb; font-size: 9px; }
 .info-banner svg { color: #d3619a; }
 .toast { position: fixed; right: 25px; bottom: 22px; z-index: 20; max-width: min(430px, calc(100vw - 32px)); padding: 12px 17px; border: 1px solid #d3eee2; border-radius: 11px; color: #3d7963; background: #f2fcf7; box-shadow: 0 12px 30px #4e294015; font-size: 10px; animation: toast-in .22s ease both; }
@@ -263,7 +303,7 @@ tbody tr:hover { background: #fffafd; }
   .topbar-meta { font-size: 9px; }
   .topbar-user { font-size: 9px; }
   .logout-icon-button { display: none; }
-  .mobile-nav-logout { display: flex; grid-column: 7; }
+  .mobile-nav-logout { display: flex; grid-column: auto; }
   .page-wrap { padding: 25px 17px 34px; }
   .page-heading { align-items: flex-start; }
   .page-heading h1 { font-size: 27px; }
@@ -444,6 +484,7 @@ tbody tr:hover { background: #fffafd; }
 .auth-mobile-brand { color: #49343f; }
 
 @media (max-width: 820px) {
+  .vet-dashboard-columns { grid-template-columns: minmax(0, 1fr); }
   .home-nav { width: calc(100% - 42px); height: 70px; }
   .home-nav-links { gap: 18px; margin-left: 0; }
   .home-hero { min-height: 500px; gap: 15px; padding: 30px 28px 60px; }
@@ -630,19 +671,22 @@ tbody tr:hover { background: #fffafd; }
 /* Reservation calendar - global layout */
 .reservation-page { width: 100%; }
 .reservation-page .page-heading { margin-bottom: 28px; }
-.calendar-panel { width: 100%; overflow: hidden; }
+.calendar-panel { width: 100%; overflow: visible; }
 .calendar-toolbar {
   display: flex;
   min-height: 82px;
   align-items: center;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 18px;
   padding: 16px 20px;
   border-bottom: 1px solid var(--line);
   background: linear-gradient(110deg, #fff 0%, #fffafd 100%);
 }
 .calendar-navigation,
-.calendar-tools { display: flex; align-items: center; gap: 9px; }
+.calendar-tools { display: flex; min-width: 0; align-items: center; gap: 9px; }
+.calendar-navigation { flex: 0 1 auto; flex-wrap: wrap; }
+.calendar-tools { flex: 1 1 620px; flex-wrap: wrap; }
 .calendar-navigation .icon-button { border: 1px solid var(--line); background: #fff; }
 .calendar-selectors { display: flex; gap: 7px; }
 .calendar-selectors select,
@@ -658,12 +702,16 @@ tbody tr:hover { background: #fffafd; }
 }
 .calendar-selectors select { min-width: 130px; padding: 0 34px 0 12px; }
 .calendar-selectors select + select { min-width: 105px; }
-.calendar-vet-filter { min-width: 170px; padding: 0 12px; }
-.calendar-tools .search-field { width: 210px; height: 46px; }
+.calendar-vet-filter,
+.calendar-status-filter { min-width: 170px; flex: 1 1 170px; padding: 0 12px; }
+.calendar-tools .search-field { width: 210px; max-width: none; flex: 1 1 210px; height: 46px; }
 .calendar-tools .search-field input { font-size: 14px; }
+.search-clear { display: grid; width: 28px; height: 28px; flex: 0 0 28px; place-items: center; border: 0; border-radius: 8px; color: var(--ruby-petals); background: #FFF3F8; }
+.reservation-results-bar { display: flex; align-items: center; justify-content: space-between; margin: 0 18px; padding: 10px 2px 0; color: #75616C; font-size: 13px; }
+.text-filter-reset { min-height: 44px; border: 0; color: var(--pink-dark); background: transparent; font-size: 13px; font-weight: 700; text-decoration: underline; }
 .today-button { min-height: 46px; }
 .view-switch { display: flex; gap: 3px; padding: 4px; border: 1px solid var(--line); border-radius: 11px; background: #fff; }
-.view-switch button { display: grid; width: 38px; height: 38px; place-items: center; border: 0; border-radius: 8px; color: #806b77; background: transparent; }
+.view-switch button { display: inline-flex; min-width: 38px; min-height: 38px; align-items: center; justify-content: center; gap: 5px; padding: 0 8px; border: 0; border-radius: 8px; color: #806b77; background: transparent; font-size: 12px; }
 .view-switch button.active { color: #fff; background: var(--ruby-petals); }
 .calendar-content { width: 100%; padding: 14px 18px 18px; animation: card-in .38s ease both; }
 .calendar-weekdays,
@@ -674,7 +722,7 @@ tbody tr:hover { background: #fffafd; }
 }
 .calendar-weekdays { margin-bottom: 7px; }
 .calendar-weekdays div { padding: 8px 10px; color: #806f79; font-size: 12px; font-weight: 700; text-align: center; text-transform: uppercase; }
-.calendar-grid { overflow: hidden; border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 14px; }
+.calendar-grid { overflow: visible; border-top: 1px solid var(--line); border-left: 1px solid var(--line); border-radius: 14px; }
 .calendar-day {
   position: relative;
   display: block;
@@ -732,6 +780,7 @@ tbody tr:hover { background: #fffafd; }
 .calendar-reservation > span { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .calendar-reservation time { color: #947786; font-size: 9px; }
 .calendar-more { color: var(--ruby-petals); font-size: 10px; font-weight: 700; }
+.calendar-mobile-count { display: none; border: 0; cursor: pointer; }
 .calendar-add {
   position: absolute;
   right: 8px;
@@ -768,14 +817,45 @@ tbody tr:hover { background: #fffafd; }
 .booking-summary { display: grid; gap: 5px; margin-top: 18px; padding: 14px 16px; border-left: 4px solid var(--ruby-petals); border-radius: 8px; background: #FFF8FB; }
 .booking-summary span { color: #927784; font-size: 12px; }
 .booking-summary strong { color: var(--ink); font-size: 15px; }
+.availability-state { padding: 12px 14px; border: 1px solid #eadde4; border-radius: 10px; color: #75616d; background: #fffafd; font-size: 13px; }
+.availability-retry { min-height: 44px; margin-left: 10px; border: 0; color: var(--pink-dark); background: transparent; font-size: 13px; font-weight: 700; text-decoration: underline; }
 .reservation-detail-modal { width: min(620px, 100%); }
+.reservation-list-tabs { display:flex; max-width:100%; flex-wrap:wrap; gap:8px; padding:12px 20px 0; }
+.reservation-list-tabs button { min-width:0; min-height:44px; padding:0 14px; border:0; border-bottom:3px solid transparent; color:#75616d; background:transparent; font-size:14px; font-weight:700; }
+.reservation-list-tabs button.active { border-bottom-color:var(--ruby-petals); color:var(--ruby-petals); }
+.calendar-status-filter { height:46px; min-width:170px; flex:1 1 170px; padding:0 12px; border:1px solid var(--line); border-radius:11px; color:var(--ink); background:#fff; font-size:14px; }
+.reservation-status { display:inline-flex; width:max-content; align-items:center; gap:5px; margin-top:8px; padding:5px 8px; border-radius:999px; font-size:12px; font-weight:700; }
+.status-pending { color:#8a5a20; background:#fff1d6; }
+.status-confirmed { color:#315f91; background:#eaf3fb; }
+.status-completed { color:#39745e; background:#e7f5ed; }
+.status-cancelled { color:#695f65; background:#efedef; }
+.status-no_show { color:#9a3f54; background:#fdecef; }
+
+@media (max-width: 1180px) {
+  .calendar-toolbar { align-items: flex-start; flex-direction: column; }
+  .calendar-navigation,
+  .calendar-tools { width: 100%; }
+  .calendar-navigation { flex-wrap: wrap; }
+  .calendar-tools {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .calendar-tools .search-field { width: 100%; grid-column: 1 / -1; }
+  .calendar-vet-filter,
+  .calendar-status-filter { width: 100%; min-width: 0; }
+  .view-switch { width: 100%; grid-column: 1 / -1; }
+  .view-switch button { flex: 1; min-height: 44px; }
+}
 
 @media (max-width: 1050px) {
   .calendar-toolbar { align-items: flex-start; flex-direction: column; }
   .calendar-navigation,
   .calendar-tools { width: 100%; }
-  .calendar-tools { justify-content: space-between; }
-  .calendar-tools .search-field { width: auto; flex: 1; }
+  .calendar-navigation { flex-wrap: wrap; }
+  .calendar-tools { display: grid; grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; }
+  .calendar-tools .search-field { width: 100%; grid-column: 1 / -1; }
+  .calendar-vet-filter { width: 100%; min-width: 0; }
+  .calendar-status-filter { width:100%; min-width:0; }
   .calendar-day { min-height: 112px; }
   .calendar-reservation time { display: none; }
   .calendar-reservation { grid-template-columns: 7px minmax(0, 1fr); }
@@ -783,13 +863,16 @@ tbody tr:hover { background: #fffafd; }
 }
 @media (max-width: 600px) {
   .calendar-toolbar { padding: 12px; }
-  .calendar-navigation { flex-wrap: wrap; }
-  .calendar-selectors { flex: 1; }
+  .reservation-list-tabs { padding: 10px 12px 0; }
+  .calendar-navigation { display: grid; grid-template-columns: 46px minmax(0, 1fr) 46px; gap: 7px; }
+  .calendar-selectors { width: 100%; min-width: 0; }
   .calendar-selectors select { width: 50%; min-width: 0; }
-  .today-button { width: 100%; }
-  .calendar-tools { flex-wrap: wrap; }
+  .today-button { width: 100%; grid-column: 1 / -1; }
+  .calendar-tools { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .calendar-tools .search-field { width: 100%; flex-basis: 100%; }
-  .calendar-vet-filter { flex: 1; }
+  .calendar-vet-filter { width: 100%; flex: none; }
+  .view-switch { width: 100%; }
+  .view-switch button { flex: 1; min-height: 44px; }
   .calendar-content { padding: 8px; }
   .calendar-weekdays div { padding: 7px 2px; font-size: 9px; }
   .calendar-day { min-height: 78px; padding: 5px; }
@@ -798,8 +881,11 @@ tbody tr:hover { background: #fffafd; }
   .calendar-reservation i { width: 5px; height: 5px; }
   .calendar-reservation time,
   .calendar-reservation > span { display: none; }
+  .calendar-reservations { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .calendar-reservation { display: none; }
+  .calendar-mobile-count { display: grid; width: 24px; height: 24px; place-items: center; justify-self: start; border: 1px solid #ECD5DF; border-radius: 50%; color: var(--ruby-petals); background: #FFF5F8; font-size: 10px; font-weight: 800; }
   .calendar-more { font-size: 8px; }
-  .calendar-add { display: none; }
+  .calendar-add { opacity: 1; transform: none; width: 32px; height: 32px; }
   .slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .booking-modal { width: 100%; }
 }
@@ -902,11 +988,22 @@ tbody tr:hover { background: #fffafd; }
     backdrop-filter: blur(14px);
   }
   .sidebar > .brand, .clinic-label, .sidebar-bottom { display: none; }
-  .side-nav { width: 100%; display: grid; grid-template-columns: repeat(7, minmax(42px, 1fr)); gap: 2px; }
-  .nav-link { width: 100%; min-height: 46px; border-radius: 12px; }
+  .side-nav { width: 100%; display: block; }
+  .desktop-nav-links { display: none; }
+  .mobile-nav-links { display: grid; width: 100%; grid-template-columns: repeat(var(--nav-count, 6), minmax(0, 1fr)); gap: 2px; }
+  .mobile-nav-links > .nav-link { grid-column: auto; margin: 0; }
+  .nav-link { width: 100%; min-height: 46px; flex-direction: column; gap: 3px; border-radius: 12px; font-size: 9px; line-height: 1; }
+  .side-nav .nav-link span { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .mobile-nav-logout { display: flex; }
   .nav-link.active { box-shadow: inset 0 -2px 0 var(--ruby-petals); }
   .main-panel { width: 100%; margin-left: 0; padding-bottom: 76px; }
-  .topbar { position: sticky; z-index: 19; }
+  .topbar { position: sticky; z-index: 19; gap: 8px; padding-right: 14px; padding-left: 14px; }
+  .topbar-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-user-area { gap: 5px; }
+  .topbar-user { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .notification-panel { position: fixed; top: 73px; right: 12px; width: min(440px, calc(100vw - 48px)); max-height: min(68vh, 560px); }
+  .notification-panel-actions { align-items: flex-start; flex-direction: column; }
+  .notification-read-all { align-self: flex-end; }
   .hero-content h1 { font-size: clamp(52px, 16vw, 76px); letter-spacing: -2.8px; }
   .page-wrap { padding-bottom: 88px; }
 }
@@ -1095,3 +1192,335 @@ tbody tr:hover { background: #fffafd; }
 .password-toggle svg {
   flex-shrink: 0;
 }
+
+.health-record-link { display: flex; width: 100%; min-height: 38px; align-items: center; justify-content: center; gap: 7px; margin-top: 7px; border: 1px solid #f1dce8; border-radius: 9px; color: #a63d74; background: #fff8fb; font-size: 10px; font-weight: 600; }
+.health-record-link:hover { border-color: #e7bfd3; background: #fff1f7; }
+.examinations-page { display: grid; gap: 21px; }
+.examination-filters { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; padding: 20px; }
+.examination-filters .field-control input, .examination-filters .field-control select { height: 43px; }
+.examination-filter-actions { display: flex; align-items: end; gap: 8px; grid-column: 1 / -1; }
+.examination-filter-actions .button { min-height: 40px; }
+.examination-list-panel { overflow: hidden; }
+.examination-list { display: grid; }
+.examination-list-row { display: grid; width: 100%; grid-template-columns: 42px minmax(0, 1fr) minmax(130px, auto) minmax(86px, auto) auto; align-items: center; gap: 14px; padding: 16px 21px; border: 0; border-top: 1px solid #f3ebf0; color: inherit; background: #fff; text-align: left; }
+.examination-list-row:hover { background: #fff9fc; }
+.examination-list-icon { display: grid; width: 40px; height: 40px; place-items: center; border-radius: 12px; color: #c44a87; background: #fceaf3; }
+.examination-list-main { display: grid; min-width: 0; gap: 4px; }
+.examination-list-main strong { overflow: hidden; color: #563e4d; font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.examination-list-main > span { overflow: hidden; color: #806b79; font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.examination-list-main small { color: #a08d99; font-size: 9px; }
+.examination-list-date, .examination-list-count { display: flex; align-items: center; gap: 6px; color: #846f7d; font-size: 9px; white-space: nowrap; }
+.examination-list-date svg, .examination-list-count svg { color: #bd4d88; }
+.examination-list-open { display: flex; align-items: center; gap: 7px; color: #b74381; font-size: 10px; white-space: nowrap; }
+.examination-list-row:hover .examination-list-open span { transform: translateX(3px); }
+.examination-list-open span { transition: transform .18s; }
+.panel-heading-links { display: flex; align-items: center; gap: 14px; }
+.health-pet-summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; padding: 14px 16px; border: 1px solid #f2e4ec; border-radius: 12px; background: #fff9fc; }
+.health-pet-summary > div { display: flex; align-items: center; gap: 9px; color: #b74381; }
+.health-pet-summary strong { color: #5b4653; font-size: 11px; }
+.health-pet-summary span { color: #9a8793; font-size: 10px; }
+.health-record-list { display: grid; gap: 10px; }
+.health-record-entry { display: grid; gap: 8px; padding: 15px 16px; border: 1px solid #f0e6ec; border-radius: 12px; background: #fff; text-align: left; }
+.health-record-entry:hover { border-color: #e7bfd3; background: #fffafe; }
+.health-record-date, .health-record-vet { display: flex; align-items: center; gap: 6px; color: #987e8e; font-size: 10px; }
+.health-record-entry strong { color: #553d4c; font-size: 12px; }
+.health-record-diagnosis { color: #776270; font-size: 10px; line-height: 1.6; }
+.health-record-open { display: flex; justify-content: space-between; padding-top: 8px; border-top: 1px solid #f2eaf0; color: #b74381; font-size: 10px; }
+.health-record-back { margin-bottom: 14px; }
+.examination-summary { display: flex; flex-wrap: wrap; gap: 9px 16px; padding: 13px 15px; border: 1px solid #f2e4ec; border-radius: 12px; color: #806b79; background: #fff9fc; font-size: 10px; }
+.examination-summary > div { display: flex; align-items: center; gap: 7px; }
+.examination-summary svg { color: #bb4c85; }
+.examination-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 15px 0; }
+.examination-fields > div { min-width: 0; padding: 12px 13px; border: 1px solid #f2eaf0; border-radius: 10px; }
+.examination-fields dt { margin-bottom: 6px; color: #a08d99; font-size: 9px; }
+.examination-fields dd { margin: 0; color: #594452; font-size: 11px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.examination-medicines { padding: 14px; border: 1px solid #f2eaf0; border-radius: 11px; }
+.examination-medicines h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: #604959; font-size: 12px; }
+.examination-medicines h3 svg { color: #b74381; }
+.examination-medicines ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.examination-medicines li { display: grid; gap: 4px; padding: 10px; border-radius: 8px; background: #fff8fb; }
+.examination-medicines li strong { color: #593f4f; font-size: 11px; }
+.examination-medicines li span, .examination-medicines li p, .examination-no-medicines { margin: 0; color: #806b79; font-size: 10px; line-height: 1.6; }
+.examination-reference { display: grid; gap: 5px; margin-bottom: 18px; padding: 13px 15px; border: 1px solid #f2e4ec; border-radius: 11px; background: #fff9fc; }
+.examination-reference span { color: #a08d99; font-size: 9px; }
+.examination-reference strong { color: #5d4554; font-size: 11px; }
+.examination-reference small { color: #9a8793; font-size: 9px; line-height: 1.5; }
+.examination-form-modal { width: min(880px, 100%); }
+.examination-fields-grid textarea, .medicine-editor-card textarea { width: 100%; min-height: 90px; padding: 11px 13px; resize: vertical; border: 1px solid #e9dfe6; border-radius: 11px; outline: none; color: #51404b; background: #fff; font: inherit; font-size: 11px; line-height: 1.55; }
+.examination-fields-grid textarea:focus, .medicine-editor-card textarea:focus { border-color: #e673a8; box-shadow: 0 0 0 4px #ec489913; }
+.field-error { color: #a53d5d; font-size: 9px; line-height: 1.5; }
+.medicine-editor { display: grid; gap: 12px; margin-top: 22px; }
+.medicine-editor-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.medicine-editor-heading h3 { margin: 0; color: #604959; font-size: 13px; }
+.medicine-editor-heading p { margin: 5px 0 0; color: #988894; font-size: 9px; line-height: 1.5; }
+.medicine-editor-heading .button { min-height: 37px; flex: 0 0 auto; font-size: 9px; }
+.medicine-editor-card { position: relative; display: grid; gap: 13px; min-width: 0; margin: 0; padding: 18px 14px 14px; border: 1px solid #f0e6ec; border-radius: 11px; }
+.medicine-editor-card legend { padding: 0 6px; color: #a8497a; font-size: 10px; font-weight: 600; }
+.medicine-editor-card .field-grid { gap: 12px; }
+.medicine-editor-card .field-control select, .medicine-editor-card .field-control input { height: 41px; }
+.medicine-remove { position: absolute; top: 4px; right: 7px; }
+.examination-reservation-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; width: 100%; margin-right: auto; }
+.examination-reservation-actions .availability-state { width: 100%; }
+.examination-reservation-actions .inline-error { width: 100%; }
+
+@media (max-width: 760px) {
+  .examination-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .examination-list-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 10px; padding: 13px; }
+  .examination-list-date { grid-column: 2; grid-row: 2; }
+  .examination-list-count { grid-column: 2; grid-row: 3; }
+  .examination-list-open { grid-column: 3; grid-row: 1 / span 3; }
+  .panel-heading-links { align-items: flex-end; flex-direction: column; gap: 5px; }
+}
+@media (max-width: 600px) {
+  .examination-filters { grid-template-columns: 1fr; gap: 12px; padding: 15px; }
+  .examination-filter-actions { grid-column: auto; }
+  .examination-filter-actions .button { flex: 1; justify-content: center; }
+  .examination-list-row { grid-template-columns: 36px minmax(0, 1fr); }
+  .examination-list-icon { width: 35px; height: 35px; }
+  .examination-list-open { grid-column: 2; grid-row: auto; justify-content: flex-start; }
+  .examination-list-date, .examination-list-count { grid-column: 2; grid-row: auto; }
+  .examination-fields { grid-template-columns: 1fr; }
+  .health-pet-summary { align-items: flex-start; flex-direction: column; }
+  .medicine-editor-heading { align-items: flex-start; flex-direction: column; }
+  .medicine-editor-heading .button { width: 100%; justify-content: center; }
+  .examination-reservation-actions { flex-direction: column; align-items: stretch; }
+  .examination-reservation-actions > .button { justify-content: center; }
+}
+
+.health-record-link { min-height: 44px; font-size: 15px; }
+.examinations-page .page-heading h1,
+.reservation-page .page-heading h1 { font-size: 28px; }
+.examinations-page .page-heading p,
+.reservation-page .page-heading p { color: #594956; font-size: 16px; }
+.examinations-page .field-label,
+.examination-form-modal .field-label { color: #594956; font-size: 15px; font-weight: 600; }
+.examination-form-modal .field-label small { color: #6f5c69; font-size: 14px; }
+.examination-form-modal .field-control input,
+.examination-form-modal .field-control select,
+.examination-form-modal textarea { color: #443640; font-size: 16px; }
+.examination-form-modal textarea { min-height: 100px; }
+.examination-form-modal .field-error { font-size: 14px; }
+.examination-form-modal .modal-heading h2,
+.examination-detail-modal .modal-heading h2,
+.health-record-modal .modal-heading h2,
+.recommendation-dialog .modal-heading h2 { font-size: 28px; }
+.examination-form-modal .modal-heading p,
+.health-record-modal .modal-heading p { color: #594956; font-size: 16px; }
+.examination-form-modal .modal-actions .button,
+.health-record-modal .modal-actions .button,
+.examinations-page .button,
+.examination-reservation-actions .button { font-size: 15px; }
+.health-record-modal .dialog-scroll,
+.examination-detail-modal .dialog-scroll,
+.examination-form-modal .dialog-scroll { padding: 20px; }
+.health-pet-summary { padding: 17px 18px; }
+.health-pet-summary > div { gap: 10px; }
+.health-pet-summary svg { width: 21px; height: 21px; }
+.health-pet-summary strong { color: #493944; font-size: 16px; }
+.health-pet-summary span { color: #62515d; font-size: 14px; }
+.health-record-list { gap: 13px; }
+.health-record-entry { gap: 10px; padding: 18px; }
+.health-record-date,
+.health-record-vet { color: #554653; font-size: 14px; line-height: 1.5; }
+.health-record-date svg,
+.health-record-vet svg { width: 19px; height: 19px; }
+.health-record-entry strong { color: #493742; font-size: 17px; line-height: 1.45; }
+.health-record-diagnosis { color: #554653; font-size: 16px; line-height: 1.65; }
+.health-record-open { padding-top: 10px; color: #8d315f; font-size: 15px; font-weight: 600; }
+.health-record-back { font-size: 15px; }
+.health-record-modal .empty-state h3 { color: #493742; font-size: 19px; }
+.health-record-modal .empty-state p { color: #554653; font-size: 16px; }
+.examination-summary { gap: 11px 18px; padding: 16px 18px; color: #554653; font-size: 14px; }
+.examination-summary > div { gap: 8px; }
+.examination-summary svg { width: 20px; height: 20px; }
+.examination-fields { gap: 12px; margin: 18px 0; }
+.examination-fields > div { padding: 15px 16px; }
+.examination-fields dt { color: #554653; font-size: 14px; font-weight: 600; }
+.examination-fields dd { color: #40333d; font-size: 16px; line-height: 1.7; }
+.examination-medicines { padding: 17px; }
+.examination-medicines h3 { color: #493742; font-size: 19px; }
+.examination-medicines h3 svg { width: 21px; height: 21px; }
+.examination-medicines ul { gap: 11px; }
+.examination-medicines li { gap: 6px; padding: 13px; }
+.examination-medicines li strong { color: #493742; font-size: 17px; }
+.examination-medicines li span,
+.examination-medicines li p,
+.examination-no-medicines { color: #554653; font-size: 16px; line-height: 1.65; }
+.examination-reference { gap: 7px; padding: 16px 17px; }
+.examination-reference span,
+.examination-reference small { color: #554653; font-size: 14px; line-height: 1.55; }
+.examination-reference strong { color: #493742; font-size: 16px; }
+.medicine-editor { gap: 15px; }
+.medicine-editor-heading h3 { color: #493742; font-size: 19px; }
+.medicine-editor-heading p { color: #554653; font-size: 14px; line-height: 1.55; }
+.medicine-editor-heading .button { min-height: 44px; font-size: 15px; }
+.medicine-editor-card { gap: 15px; padding: 20px 16px 16px; }
+.medicine-editor-card legend { color: #81345c; font-size: 14px; }
+.medicine-editor-card .field-control select,
+.medicine-editor-card .field-control input { height: 48px; }
+.medicine-remove svg { width: 20px; height: 20px; }
+.examination-list-row { gap: 16px; padding: 18px 22px; }
+.examination-list-icon { width: 44px; height: 44px; }
+.examination-list-icon svg { width: 22px; height: 22px; }
+.examination-list-main { gap: 6px; }
+.examination-list-main strong { color: #493742; font-size: 17px; }
+.examination-list-main > span { color: #554653; font-size: 16px; }
+.examination-list-main small { color: #62515d; font-size: 14px; line-height: 1.5; }
+.examination-list-date,
+.examination-list-count { color: #554653; font-size: 14px; }
+.examination-list-date svg,
+.examination-list-count svg { width: 19px; height: 19px; }
+.examination-list-open { color: #81345c; font-size: 15px; }
+.examinations-page .table-toolbar,
+.examinations-page .table-footer { color: #554653; font-size: 14px; }
+.examinations-page .field-control input,
+.examinations-page .field-control select { font-size: 16px; }
+.calendar-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin: 0 0 12px; color: #554653; font-size: 14px; }
+.calendar-legend span { display: inline-flex; align-items: center; gap: 7px; }
+.calendar-legend svg { color: #28765f; }
+.reservation-legend-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--ruby-petals); }
+.calendar-day { min-height: 160px; }
+.calendar-weekdays div { color: #554653; font-size: 13px; }
+.calendar-reservation { min-height: 34px; font-size: 14px; }
+.calendar-reservation time { color: #554653; font-size: 13px; }
+.calendar-more { font-size: 13px; }
+.calendar-mobile-count { font-size: 14px; }
+.calendar-recommendations { display: grid; width: 100%; gap: 5px; margin-top: 5px; }
+.calendar-recommendation { display: flex; min-width: 0; min-height: 34px; align-items: center; gap: 6px; padding: 5px 7px; border: 1px solid #c8e1d7; border-radius: 8px; color: #205b49; background: #edf8f3; font-size: 14px; font-weight: 600; text-align: left; }
+.calendar-recommendation:hover { border-color: #8fc5ae; background: #e2f3eb; }
+.calendar-recommendation svg { flex: 0 0 auto; width: 17px; height: 17px; }
+.calendar-recommendation > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calendar-recommendation-count { display: none; }
+.calendar-recommendation-more { color: #205b49; font-size: 13px; font-weight: 600; }
+.recommendation-badge { display: inline-flex; min-height: 30px; align-items: center; gap: 7px; padding: 5px 10px; border: 1px solid #c8e1d7; border-radius: 999px; color: #205b49; background: #edf8f3; font-size: 14px; font-weight: 700; }
+.recommendation-badge svg { flex: 0 0 auto; width: 19px; height: 19px; }
+.recommendation-card { border-color: #c8e1d7; background: #fbfefc; }
+.recommendation-card .appointment-date { color: #205b49; background: #edf8f3; }
+.recommendation-card .appointment-date span,
+.recommendation-card .appointment-date small { color: #376d5b; }
+.recommendation-main { min-width: 0; }
+.recommendation-main .appointment-title { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.recommendation-main .appointment-title h3 { color: #205b49; font-size: 18px; }
+.recommendation-main .appointment-meta { gap: 8px 16px; }
+.recommendation-main .appointment-meta span { color: #405b50; font-size: 14px; }
+.recommendation-main .appointment-meta svg { width: 18px; height: 18px; color: #28765f; }
+.reservation-page .appointment-title h3 { font-size: 18px; }
+.reservation-page .appointment-meta span { color: #554653; font-size: 14px; }
+.reservation-page .reservation-status { font-size: 14px; }
+.reservation-page .calendar-selectors select,
+.reservation-page .calendar-vet-filter,
+.reservation-page .calendar-status-filter,
+.reservation-page .calendar-tools .search-field input,
+.reservation-page .view-switch button { font-size: 14px; }
+.reservation-page .reservation-results-bar,
+.reservation-page .text-filter-reset { color: #554653; font-size: 14px; }
+.reservation-page .appointment-list .empty-state p { font-size: 16px; }
+.booking-date-picker { margin-bottom: 16px; }
+.booking-date-picker input { height: 48px; color: #443640; font-size: 16px; }
+.booking-date-summary { padding: 17px 18px; }
+.booking-date-summary span { color: #554653; font-size: 14px; }
+.booking-date-summary strong { font-size: 17px; }
+.booking-modal .modal-actions .button { font-size: 15px; }
+.booking-modal .field-label { color: #594956; font-size: 15px; font-weight: 600; }
+.booking-modal .field-control select { color: #443640; font-size: 16px; }
+.slot-heading h3 { font-size: 19px; }
+.slot-heading span,
+.availability-state,
+.availability-retry { font-size: 14px; }
+.time-slot span { font-size: 13px; }
+.booking-summary span { color: #554653; font-size: 14px; }
+.booking-summary strong { font-size: 16px; }
+.recommendation-dialog { width: min(680px, 100%); }
+.recommendation-dialog .dialog-scroll { display: grid; gap: 17px; padding: 20px; }
+.recommendation-dialog .recommendation-badge { width: fit-content; min-height: 40px; }
+.recommendation-date { display: grid; gap: 5px; padding: 16px 18px; border: 1px solid #c8e1d7; border-radius: 12px; background: #f5fbf8; }
+.recommendation-date span { color: #405b50; font-size: 14px; font-weight: 600; }
+.recommendation-date strong { color: #205b49; font-size: 20px; }
+.recommendation-pet-details { display: grid; gap: 10px; }
+.recommendation-pet-details > div { display: flex; min-width: 0; align-items: center; gap: 9px; color: #405b50; font-size: 16px; }
+.recommendation-pet-details svg { flex: 0 0 auto; color: #28765f; }
+.recommendation-pet-details strong { color: #205b49; }
+.recommendation-pet-details span { overflow-wrap: anywhere; }
+.recommendation-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.recommendation-fields > div { min-width: 0; padding: 14px 15px; border: 1px solid #e6eee9; border-radius: 10px; }
+.recommendation-fields dt { margin-bottom: 6px; color: #554653; font-size: 14px; font-weight: 600; }
+.recommendation-fields dd { margin: 0; color: #40333d; font-size: 16px; line-height: 1.65; overflow-wrap: anywhere; white-space: pre-wrap; }
+.recommendation-medicines { padding: 15px; border: 1px solid #e6eee9; border-radius: 11px; }
+.recommendation-medicines h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: #205b49; font-size: 19px; }
+.recommendation-medicines ul { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+.recommendation-medicines li { display: grid; gap: 5px; padding: 12px; border-radius: 8px; background: #f5fbf8; }
+.recommendation-medicines li strong { color: #205b49; font-size: 16px; }
+.recommendation-medicines li span,
+.recommendation-medicines > p { margin: 0; color: #405b50; font-size: 14px; line-height: 1.6; }
+.recommendation-dialog .modal-actions .button { font-size: 15px; }
+.recommendation-load-error { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+@media (max-width: 1050px) {
+  .calendar-day { min-height: 150px; }
+  .calendar-reservation { min-height: 34px; }
+}
+
+@media (max-width: 760px) {
+  .examination-list-row { grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; padding: 16px; }
+}
+
+@media (max-width: 600px) {
+  .examination-list-row { grid-template-columns: 36px minmax(0, 1fr); gap: 10px; }
+  .examination-list-main strong,
+  .examination-list-main > span { overflow: visible; text-overflow: clip; white-space: normal; overflow-wrap: anywhere; }
+  .health-record-modal .dialog-scroll,
+  .examination-detail-modal .dialog-scroll,
+  .examination-form-modal .dialog-scroll,
+  .recommendation-dialog .dialog-scroll { padding: 15px; }
+  .health-record-modal,
+  .examination-detail-modal,
+  .examination-form-modal,
+  .recommendation-dialog,
+  .booking-modal { width: calc(100vw - 20px); max-width: calc(100vw - 20px); }
+  .health-record-entry { padding: 15px; }
+  .health-record-entry strong,
+  .health-record-diagnosis { overflow-wrap: anywhere; }
+  .examination-fields { grid-template-columns: minmax(0, 1fr); }
+  .examination-fields > div,
+  .recommendation-fields > div { min-width: 0; }
+  .recommendation-fields { grid-template-columns: minmax(0, 1fr); }
+  .calendar-day { min-height: 112px; padding: 5px 3px; }
+  .calendar-date { width: 30px; height: 30px; font-size: 18px; }
+  .calendar-weekdays div { padding: 7px 2px; font-size: 13px; }
+  .calendar-reservations,
+  .calendar-recommendations { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+  .calendar-reservation,
+  .calendar-recommendation { display: none; }
+  .calendar-mobile-count,
+  .calendar-recommendation-count { display: inline-flex; min-width: 27px; min-height: 27px; align-items: center; justify-content: center; gap: 3px; padding: 2px 5px; border: 1px solid #ecd5df; border-radius: 999px; color: #8a315f; background: #fff5f8; font-size: 14px; font-weight: 700; }
+  .calendar-recommendation-count { border-color: #c8e1d7; color: #205b49; background: #edf8f3; }
+  .calendar-more,
+  .calendar-recommendation-more { font-size: 13px; }
+  .calendar-add { display: none; }
+  .recommendation-card .appointment-date { align-self: start; }
+  .recommendation-main .appointment-title { align-items: flex-start; flex-direction: column; }
+  .recommendation-badge { font-size: 13px; }
+  .reservation-page .appointment-meta { gap: 8px; }
+  .reservation-page .appointment-meta span { font-size: 14px; overflow-wrap: anywhere; }
+  .slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Health record navigation button */
+.health-record-back {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  color: #8d315f;
+  background: transparent;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color .18s ease, background-color .18s ease;
+}
+.health-record-back:hover { color: #70264c; background: #fff1f7; }
+.health-record-back:focus-visible { outline: 3px solid rgba(165, 81, 102, .45); outline-offset: 2px; }

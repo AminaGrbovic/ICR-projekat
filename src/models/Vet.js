@@ -1,4 +1,5 @@
 import database from "../config/database.js";
+import { PET_CATEGORIES } from "../config/petCategories.js";
 
 const { mongoose } = database;
 
@@ -12,6 +13,7 @@ const vetSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 255,
+      enum: PET_CATEGORIES,
     },
     kontakt: { type: String, trim: true, maxlength: 255 },
     status: Number,

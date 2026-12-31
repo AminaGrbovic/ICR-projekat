@@ -1,3 +1,5 @@
+import petCategories from "../config/petCategories.js";
+
 function isBlank(value) {
   return typeof value !== "string" || value.trim().length === 0;
 }
@@ -99,7 +101,18 @@ function createPet(body) {
   const errors = {};
   requiredString(body, "ime", errors, "Ime ljubimca", { max: 255 });
   requiredString(body, "vrsta", errors, "Vrsta", { max: 255 });
-  requiredString(body, "rasa", errors, "Rasa", { max: 255 });
+  requiredString(body, "kategorija", errors, "Kategorija životinje", { max: 255 });
+  if (typeof body.kategorija === "string"
+      && body.kategorija.trim()
+      && !petCategories.VALUES.includes(body.kategorija.trim())) {
+    errors.kategorija = ["Odaberite jednu od ponuđenih kategorija životinja."];
+  } else if (typeof body.vrsta === "string"
+      && typeof body.kategorija === "string"
+      && petCategories.VALUES.includes(body.kategorija.trim())
+      && petCategories.hasKnownSpeciesMismatch(body.vrsta, body.kategorija.trim())) {
+    errors.kategorija = ["Izabrana vrsta i kategorija nisu usklađene."];
+  }
+  optionalString(body, "rasa", errors, "Rasa", { max: 255 });
   requiredString(body, "pol", errors, "Pol", { max: 50 });
   if (!Object.hasOwn(body, "datum_rodjenja") || body.datum_rodjenja === null || body.datum_rodjenja === "") {
     errors.datum_rodjenja = ["Ovo polje je obavezno."];
@@ -121,6 +134,19 @@ function updatePet(body) {
   const errors = {};
   if (Object.hasOwn(body, "ime")) requiredString(body, "ime", errors, "Ime ljubimca", { max: 255 });
   if (Object.hasOwn(body, "vrsta")) requiredString(body, "vrsta", errors, "Vrsta", { max: 255 });
+  if (Object.hasOwn(body, "kategorija")) {
+    requiredString(body, "kategorija", errors, "Kategorija životinje", { max: 255 });
+    if (typeof body.kategorija === "string"
+        && body.kategorija.trim()
+        && !petCategories.VALUES.includes(body.kategorija.trim())) {
+      errors.kategorija = ["Odaberite jednu od ponuđenih kategorija životinja."];
+    } else if (typeof body.vrsta === "string"
+        && typeof body.kategorija === "string"
+        && petCategories.VALUES.includes(body.kategorija.trim())
+        && petCategories.hasKnownSpeciesMismatch(body.vrsta, body.kategorija.trim())) {
+      errors.kategorija = ["Izabrana vrsta i kategorija nisu usklađene."];
+    }
+  }
   optionalString(body, "rasa", errors, "Rasa", { max: 255 });
   optionalString(body, "pol", errors, "Pol", { max: 50 });
   optionalDate(body, "datum_rodjenja", errors, "Datum rođenja", { notFuture: true });
@@ -136,7 +162,7 @@ function createVet(body) {
   requiredString(body, "specijalizacija", errors, "Specijalizacija", { max: 255 });
   if (typeof body.specijalizacija === "string"
       && body.specijalizacija.trim()
-      && !["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"].includes(body.specijalizacija.trim())) {
+      && !petCategories.VALUES.includes(body.specijalizacija.trim())) {
     errors.specijalizacija = ["Odaberite jednu od ponuđenih specijalizacija."];
   }
   requiredString(body, "kontakt", errors, "Kontakt", { max: 255 });
@@ -150,7 +176,7 @@ function updateVet(body) {
   if (Object.hasOwn(body, "specijalizacija")) requiredString(body, "specijalizacija", errors, "Specijalizacija", { max: 255 });
   if (Object.hasOwn(body, "specijalizacija") && typeof body.specijalizacija === "string"
       && body.specijalizacija.trim()
-      && !["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"].includes(body.specijalizacija.trim())) {
+      && !petCategories.VALUES.includes(body.specijalizacija.trim())) {
     errors.specijalizacija = ["Odaberite jednu od ponuđenih specijalizacija."];
   }
   if (Object.hasOwn(body, "kontakt")) requiredString(body, "kontakt", errors, "Kontakt", { max: 255 });

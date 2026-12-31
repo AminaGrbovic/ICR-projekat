@@ -30,6 +30,7 @@ function operation(summary, tag, status, schema, options = {}) {
   }
   if (options.unauthorized) responses[401] = genericError;
   if (options.notFound) responses[404] = genericError;
+  if (options.conflict) responses[409] = genericError;
   if (options.validation) responses[422] = validationError;
 
   const result = { summary, tags: [tag], responses };
@@ -93,7 +94,7 @@ const paths = {
     }),
   },
   "/api/login": {
-    post: operation("Authenticate an admin or active owner", "Authentication", 200, ref("LoginResult"), {
+    post: operation("Authenticate an administrator, active owner, or active veterinarian", "Authentication", 200, ref("LoginResult"), {
       body: "Credentials",
       validation: true,
       unauthorized: true,
@@ -209,6 +210,73 @@ const paths = {
       notFound: true,
     }),
   },
+  "/api/vets/{id}/account": {
+    get: auth("Check whether a veterinarian has an account (admin only)", "Veterinarians", 200, ref("VetAccountInfo"), {
+      id: true,
+      notFound: true,
+    }),
+    post: auth("Create a veterinarian account (admin only)", "Veterinarians", 201, ref("VetAccountInfo"), {
+      id: true,
+      body: "VetAccountInput",
+      validation: true,
+      notFound: true,
+      conflict: true,
+    }),
+  },
+  "/api/vet/me": {
+    get: auth("Get the authenticated veterinarian's profile", "Veterinarian portal", 200, ref("VetProfile")),
+  },
+  "/api/vet/me/reservations": {
+    get: auth("List reservations assigned to the authenticated veterinarian", "Veterinarian portal", 200, arrayOf("VetReservation")),
+  },
+  "/api/vet/me/reservations/{id}": {
+    get: auth("Get an assigned reservation by ID", "Veterinarian portal", 200, ref("VetReservation"), {
+      id: true,
+      notFound: true,
+    }),
+  },
+  "/api/vet/me/password": {
+    put: auth("Change the authenticated veterinarian's password", "Veterinarian portal", 200, ref("Message"), {
+      body: "ChangePasswordInput",
+      validation: true,
+      notFound: true,
+    }),
+  },
+  "/api/vet/medicines": {
+    get: auth("Read the minimal medicine catalogue for examination prescriptions (active veterinarian only)", "Veterinarian portal", 200, arrayOf("MedicineSelection")),
+  },
+  "/api/examinations": {
+    get: {
+      ...auth("List examinations in the authenticated role's scope; owners see their pets, veterinarians their own records, administrators all records", "Examinations", 200, arrayOf("Examination"), {
+        validation: true,
+      }),
+      parameters: [
+        { name: "ljubimac_id", in: "query", schema: { type: "integer", minimum: 1 }, description: "Optional filter; owners may select only their own pets." },
+        { name: "veterinar_id", in: "query", schema: { type: "integer", minimum: 1 }, description: "Administrator-only narrowing filter; ignored for other roles." },
+        { name: "od", in: "query", schema: { type: "string", format: "date" }, description: "Optional inclusive start date (YYYY-MM-DD)." },
+        { name: "do", in: "query", schema: { type: "string", format: "date" }, description: "Optional inclusive end date (YYYY-MM-DD)." },
+      ],
+    },
+    post: auth("Record an examination for an assigned, confirmed appointment after its scheduled start; the examination and reservation completion are atomic", "Examinations", 201, ref("Examination"), {
+      body: "ExaminationInput",
+      validation: true,
+      conflict: true,
+      notFound: true,
+    }),
+  },
+  "/api/examinations/{id}": {
+    get: auth("Read an examination: owner of the pet, recording veterinarian, or administrator", "Examinations", 200, ref("Examination"), {
+      id: true,
+      notFound: true,
+    }),
+  },
+  "/api/pets/{id}/examinations": {
+    get: auth("Read a pet's health history; veterinarians need a confirmed current or upcoming appointment for that pet", "Examinations", 200, arrayOf("Examination"), {
+      id: true,
+      notFound: true,
+      validation: true,
+    }),
+  },
   "/api/reservations": {
     get: auth("List the owner's reservations, or all reservations for admin", "Reservations", 200, arrayOf("Reservation")),
     post: auth("Reserve an appointment for an owned pet, or any pet as admin", "Reservations", 201, ref("Reservation"), {
@@ -221,6 +289,43 @@ const paths = {
       id: true,
       notFound: true,
     }),
+  },
+  "/api/reservations/{id}/status": {
+    patch: auth("Change a reservation status according to role and transition rules", "Reservations", 200, ref("Reservation"), {
+      id: true,
+      body: "ReservationStatusInput",
+      validation: true,
+      notFound: true,
+    }),
+  },
+  "/api/notifications": {
+    get: {
+      ...auth("List notifications for the authenticated owner, veterinarian, or administrator", "Notifications", 200, ref("NotificationList"), {
+        validation: true,
+      }),
+      parameters: [
+        { name: "filter", in: "query", schema: { type: "string", enum: ["all", "unread"], default: "all" } },
+        { name: "limit", in: "query", schema: { type: "integer", minimum: 1, maximum: 50, default: 20 } },
+        { name: "offset", in: "query", schema: { type: "integer", minimum: 0, maximum: 10000, default: 0 } },
+      ],
+    },
+  },
+  "/api/notifications/unread-count": {
+    get: auth("Get the unread notification count, including due reminders", "Notifications", 200, ref("NotificationUnreadCount")),
+  },
+  "/api/notifications/read-all": {
+    patch: auth("Mark all notifications belonging to the authenticated user as read", "Notifications", 200, ref("NotificationReadAllResult")),
+  },
+  "/api/notifications/{id}/read": {
+    patch: {
+      ...auth("Mark one notification belonging to the authenticated user as read", "Notifications", 200, ref("NotificationReadResult"), {
+        id: true,
+        notFound: true,
+      }),
+      parameters: [
+        { name: "id", in: "path", required: true, schema: { type: "string", pattern: "^[a-fA-F0-9]{24}$" } },
+      ],
+    },
   },
 };
 
@@ -241,7 +346,10 @@ const options = {
       { name: "Owners" },
       { name: "Pets" },
       { name: "Veterinarians" },
+      { name: "Veterinarian portal" },
       { name: "Reservations" },
+      { name: "Examinations" },
+      { name: "Notifications" },
     ],
     paths,
     components: {
@@ -316,8 +424,9 @@ const options = {
         },
         LoginResult: {
           type: "object",
+          required: ["role", "token"],
           properties: {
-            role: { type: "string", enum: ["admin", "owner"] },
+            role: { type: "string", enum: ["admin", "owner", "vet"] },
             admin: { type: "object", properties: { admin_id: { type: "integer" }, username: { type: "string" } } },
             owner: {
               type: "object",
@@ -328,7 +437,84 @@ const options = {
                 prezime: { type: "string" },
               },
             },
+            vet: {
+              type: "object",
+              properties: {
+                veterinar_id: { type: "integer" },
+                username: { type: "string" },
+                ime: { type: "string" },
+                prezime: { type: "string" },
+              },
+            },
             token: { type: "string" },
+          },
+        },
+        VetAccountInput: {
+          type: "object",
+          required: ["username", "password"],
+          properties: {
+            username: { type: "string", maxLength: 255 },
+            password: { type: "string", minLength: 8, maxLength: 255 },
+          },
+        },
+        VetAccountInfo: {
+          type: "object",
+          properties: {
+            hasAccount: { type: "boolean" },
+            veterinar_id: { type: "integer" },
+            username: { type: "string" },
+            createdAt: { type: "string", format: "date-time", nullable: true },
+          },
+        },
+        VetProfile: {
+          type: "object",
+          properties: {
+            veterinar_id: { type: "integer" },
+            ime: { type: "string" },
+            prezime: { type: "string" },
+            username: { type: "string" },
+            specijalizacija: { type: "string" },
+            kontakt: { type: "string", nullable: true },
+            status: { type: "integer", enum: [0, 1] },
+          },
+        },
+        VetReservation: {
+          type: "object",
+          properties: {
+            rezervacija_id: { type: "integer" },
+            datum: { type: "string", format: "date-time" },
+            status: { type: "string", enum: ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"] },
+            pet: {
+              type: "object",
+              nullable: true,
+              properties: {
+                ljubimac_id: { type: "integer" },
+                ime: { type: "string" },
+                vrsta: { type: "string" },
+                kategorija: { type: "string", nullable: true },
+                rasa: { type: "string", nullable: true },
+                pol: { type: "string", nullable: true },
+                datum_rodjenja: { type: "string", nullable: true },
+                tezina: { type: "number", nullable: true },
+              },
+            },
+            owner: {
+              type: "object",
+              nullable: true,
+              properties: {
+                ime: { type: "string" },
+                prezime: { type: "string" },
+              },
+            },
+          },
+        },
+        ChangePasswordInput: {
+          type: "object",
+          required: ["current_password", "new_password", "confirm_password"],
+          properties: {
+            current_password: { type: "string", maxLength: 255 },
+            new_password: { type: "string", minLength: 8, maxLength: 255 },
+            confirm_password: { type: "string", minLength: 8, maxLength: 255 },
           },
         },
         OwnerInput: {
@@ -356,10 +542,15 @@ const options = {
         },
         PetInput: {
           type: "object",
+          required: ["ime", "vrsta", "kategorija", "pol", "datum_rodjenja", "tezina"],
           properties: {
             ime: { type: "string" },
             vrsta: { type: "string" },
-            rasa: { type: "string" },
+            kategorija: {
+              type: "string",
+              enum: ["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"],
+            },
+            rasa: { type: "string", description: "Optional." },
             pol: { type: "string" },
             datum_rodjenja: { type: "string" },
             tezina: { type: "number" },
@@ -412,6 +603,87 @@ const options = {
             { type: "object", properties: { lijek_id: { type: "integer" } } },
           ],
         },
+        MedicineSelection: {
+          type: "object",
+          required: ["lijek_id", "naziv"],
+          properties: {
+            lijek_id: { type: "integer", minimum: 1 },
+            naziv: { type: "string" },
+          },
+          example: { lijek_id: 7, naziv: "Primjer lijeka" },
+        },
+        PrescribedMedicineInput: {
+          type: "object",
+          additionalProperties: false,
+          required: ["lijek_id", "doza", "ucestalost", "trajanje"],
+          properties: {
+            lijek_id: { type: "integer", minimum: 1 },
+            doza: { type: "string", maxLength: 100, description: "Dose and measurement unit, entered by the veterinarian." },
+            ucestalost: { type: "string", maxLength: 100 },
+            trajanje: { type: "string", maxLength: 100 },
+            uputstva: { type: "string", maxLength: 1000 },
+          },
+        },
+        PrescribedMedicine: {
+          allOf: [
+            ref("PrescribedMedicineInput"),
+            { type: "object", properties: { naziv_lijeka: { type: "string", readOnly: true } } },
+          ],
+        },
+        ExaminationInput: {
+          type: "object",
+          additionalProperties: false,
+          required: ["rezervacija_id", "razlog_dolaska", "nalaz", "dijagnoza"],
+          properties: {
+            rezervacija_id: { type: "integer", minimum: 1, description: "Appointment selected by the veterinarian; pet, owner and veterinarian identifiers are derived by the backend." },
+            razlog_dolaska: { type: "string", minLength: 1, maxLength: 500 },
+            nalaz: { type: "string", minLength: 1, maxLength: 5000 },
+            dijagnoza: { type: "string", minLength: 1, maxLength: 2000 },
+            simptomi_i_anamneza: { type: "string", maxLength: 5000 },
+            tezina: { type: "number", minimum: 0.01, maximum: 1000, description: "Measured for this examination only; does not change the pet profile." },
+            temperatura: { type: "number", minimum: 25, maximum: 45, description: "Degrees Celsius." },
+            napomene_o_terapiji: { type: "string", maxLength: 2000 },
+            preporuke: { type: "string", maxLength: 3000 },
+            datum_naredne_kontrole: { type: "string", format: "date", description: "Must not precede the examination date." },
+            lijekovi: { type: "array", maxItems: 20, items: ref("PrescribedMedicineInput") },
+          },
+          example: {
+            rezervacija_id: 42,
+            razlog_dolaska: "Redovni pregled",
+            nalaz: "Opšte stanje uredno.",
+            dijagnoza: "Preventivni pregled",
+            tezina: 4.75,
+            lijekovi: [],
+          },
+        },
+        Examination: {
+          type: "object",
+          properties: {
+            pregled_id: { type: "integer", readOnly: true },
+            rezervacija_id: { type: "integer", readOnly: true },
+            ljubimac_id: { type: "integer", readOnly: true },
+            veterinar_id: { type: "integer", readOnly: true },
+            vlasnik_id: { type: "integer", readOnly: true },
+            evidentirao_veterinar_id: { type: "integer", readOnly: true },
+            datum_pregleda: { type: "string", format: "date-time", readOnly: true },
+            razlog_dolaska: { type: "string" },
+            nalaz: { type: "string" },
+            dijagnoza: { type: "string" },
+            simptomi_i_anamneza: { type: "string", nullable: true },
+            tezina: { type: "number", nullable: true },
+            temperatura: { type: "number", nullable: true },
+            napomene_o_terapiji: { type: "string", nullable: true },
+            preporuke: { type: "string", nullable: true },
+            datum_naredne_kontrole: { type: "string", format: "date-time", nullable: true },
+            lijekovi: { type: "array", items: ref("PrescribedMedicine") },
+            createdAt: { type: "string", format: "date-time" },
+            updatedAt: { type: "string", format: "date-time" },
+            pet: { type: "object", nullable: true, properties: { ljubimac_id: { type: "integer" }, ime: { type: "string" }, vrsta: { type: "string" } } },
+            veterinar: { type: "object", nullable: true, properties: { veterinar_id: { type: "integer" }, ime: { type: "string" }, prezime: { type: "string" } } },
+            vlasnik: { type: "object", nullable: true, properties: { vlasnik_id: { type: "integer" }, ime: { type: "string" }, prezime: { type: "string" } } },
+          },
+          description: "Immutable medical record. Creating it is allowed only after the assigned appointment begins; PENDING, CANCELLED and NO_SHOW appointments are rejected. CONFIRMED appointments become COMPLETED in the same MongoDB transaction. Existing COMPLETED appointments can be recorded later if no examination exists.",
+        },
         ReservationInput: {
           type: "object",
           required: ["datum", "veterinar_id", "ljubimac_id"],
@@ -419,6 +691,13 @@ const options = {
             datum: { type: "string", format: "date-time" },
             veterinar_id: { type: "integer" },
             ljubimac_id: { type: "integer" },
+          },
+        },
+        ReservationStatusInput: {
+          type: "object",
+          required: ["status"],
+          properties: {
+            status: { type: "string", enum: ["CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"] },
           },
         },
         Reservation: {
@@ -429,10 +708,55 @@ const options = {
             vlasnik_id: { type: "integer" },
             veterinar_id: { type: "integer" },
             ljubimac_id: { type: "integer" },
+            status: { type: "string", enum: ["PENDING", "CONFIRMED", "COMPLETED", "CANCELLED", "NO_SHOW"] },
+            cancelledAt: { type: "string", format: "date-time", nullable: true },
+            statusChangedAt: { type: "string", format: "date-time", nullable: true },
             owner: { allOf: [ref("Owner")], nullable: true },
             pet: { allOf: [ref("Pet")], nullable: true },
             vet: { allOf: [ref("Vet")], nullable: true },
           },
+        },
+        Notification: {
+          type: "object",
+          required: ["notification_id", "type", "title", "description", "is_read", "createdAt"],
+          properties: {
+            notification_id: { type: "string", description: "Notification ObjectId." },
+            type: { type: "string", enum: ["reservation_requested", "reservation_confirmed", "reservation_cancelled", "reservation_reminder_24h", "reservation_reminder_1h", "examination_recorded", "checkup_reminder"] },
+            title: { type: "string", maxLength: 120 },
+            description: { type: "string", maxLength: 500 },
+            rezervacija_id: { type: "integer", nullable: true },
+            ljubimac_id: { type: "integer", nullable: true },
+            pregled_id: { type: "integer", nullable: true },
+            is_read: { type: "boolean" },
+            read_at: { type: "string", format: "date-time", nullable: true },
+            createdAt: { type: "string", format: "date-time" },
+          },
+        },
+        NotificationList: {
+          type: "object",
+          required: ["notifications", "unreadCount", "total", "limit", "offset"],
+          properties: {
+            notifications: arrayOf("Notification"),
+            unreadCount: { type: "integer" },
+            total: { type: "integer" },
+            limit: { type: "integer" },
+            offset: { type: "integer" },
+          },
+        },
+        NotificationUnreadCount: {
+          type: "object",
+          required: ["unreadCount"],
+          properties: { unreadCount: { type: "integer" } },
+        },
+        NotificationReadResult: {
+          type: "object",
+          required: ["notification"],
+          properties: { notification: ref("Notification") },
+        },
+        NotificationReadAllResult: {
+          type: "object",
+          required: ["modifiedCount"],
+          properties: { modifiedCount: { type: "integer" } },
         },
       },
     },

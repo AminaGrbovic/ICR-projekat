@@ -8,10 +8,13 @@ import Owner from "../src/models/Owner.js";
 import Pet from "../src/models/Pet.js";
 import Reservation from "../src/models/Reservation.js";
 import Vet from "../src/models/Vet.js";
+import VetAccount from "../src/models/VetAccount.js";
 import authService from "../src/services/authService.js";
+import adminBootstrap from "../src/services/adminBootstrap.js";
 import ownerService from "../src/services/ownerService.js";
 import petService from "../src/services/petService.js";
 import reservationService from "../src/services/reservationService.js";
+import usernameService from "../src/services/usernameService.js";
 import authorize from "../src/middleware/authorize.js";
 import authenticate from "../src/middleware/authenticate.js";
 import jwt from "../src/utils/jwt.js";
@@ -49,7 +52,9 @@ function queryResult(value) {
 test("owner registration stores a password hash and returns a verifiable owner token", async (t) => {
   databaseReady(t);
   jwtSecret(t);
+  t.mock.method(Admin, "exists", async () => false);
   t.mock.method(Owner, "exists", async () => false);
+  t.mock.method(VetAccount, "exists", async () => false);
   t.mock.method(Counter, "findOneAndUpdate", async () => ({ sequence: 12 }));
   let created;
   t.mock.method(Owner, "create", async (values) => {
@@ -77,7 +82,9 @@ test("owner registration stores a password hash and returns a verifiable owner t
 
 test("owner registration rejects duplicate email or username before creating a record", async (t) => {
   databaseReady(t);
+  t.mock.method(Admin, "exists", async () => false);
   t.mock.method(Owner, "exists", async (query) => Boolean(query.email));
+  t.mock.method(VetAccount, "exists", async () => false);
   const create = t.mock.method(Owner, "create", async () => assert.fail("Owner must not be created"));
 
   await assert.rejects(
@@ -92,7 +99,9 @@ test("owner registration rejects duplicate email or username before creating a r
 
 test("administrator can create an owner with a hashed password", async (t) => {
   databaseReady(t);
+  t.mock.method(Admin, "exists", async () => false);
   t.mock.method(Owner, "exists", async () => false);
+  t.mock.method(VetAccount, "exists", async () => false);
   t.mock.method(Counter, "findOneAndUpdate", async () => ({ sequence: 13 }));
   let created;
   t.mock.method(Owner, "create", async (values) => {
@@ -109,31 +118,99 @@ test("administrator can create an owner with a hashed password", async (t) => {
   assert.equal(await bcrypt.compare("password-123", created.password), true);
 });
 
-test("login authenticates administrator and owner roles, rejecting wrong passwords", async (t) => {
+test("shared login authenticates all roles and rejects wrong passwords", async (t) => {
   databaseReady(t);
   jwtSecret(t);
   const adminHash = await bcrypt.hash("admin-secret", 4);
   const ownerHash = await bcrypt.hash("owner-secret", 4);
+  const vetHash = await bcrypt.hash("vet-secret", 4);
+  const accounts = {
+    admin: { admin_id: 1, username: "admin", password: adminHash },
+    owner: { vlasnik_id: 2, username: "owner", ime: "Mila", prezime: "Test", status: 1, password: ownerHash, tokenVersion: 4 },
+    vet: { veterinar_id: 3, username: "vet", passwordHash: vetHash, tokenVersion: 5 },
+  };
   t.mock.method(Admin, "findOne", (query) => ({
-    select: async () => query.username === "admin"
-      ? { admin_id: 1, username: "admin", password: adminHash }
-      : null,
+    select: async () => query.username === "admin" ? accounts.admin : null,
   }));
   t.mock.method(Owner, "findOne", (query) => ({
-    select: async () => query.username === "owner"
-      ? { vlasnik_id: 2, username: "owner", ime: "Mila", prezime: "Test", password: ownerHash }
-      : null,
+    select: async () => query.username === "owner" ? accounts.owner : null,
   }));
+  t.mock.method(VetAccount, "findOne", (query) => ({
+    select: async () => query.username === "vet" ? accounts.vet : null,
+  }));
+  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 3, ime: "Ana", prezime: "Test", status: 1 }));
 
   const adminResult = await authService.login({ username: " admin ", password: "admin-secret" });
   const ownerResult = await authService.login({ username: "owner", password: "owner-secret" });
+  const vetResult = await authService.login({ username: "vet", password: "vet-secret" });
   const invalidResult = await authService.login({ username: "owner", password: "incorrect" });
 
   assert.equal(adminResult.role, "admin");
   assert.equal(jwt.verifyToken(adminResult.token).role, "admin");
   assert.equal(ownerResult.role, "owner");
   assert.equal(jwt.verifyToken(ownerResult.token).sub, "2");
+  assert.equal(vetResult.role, "vet");
+  assert.equal(jwt.verifyToken(vetResult.token).tokenVersion, 5);
   assert.equal(invalidResult, null);
+});
+
+test("shared login rejects an ambiguous username without choosing a role", async (t) => {
+  databaseReady(t);
+  t.mock.method(Admin, "findOne", () => ({ select: async () => ({ admin_id: 1, username: "shared" }) }));
+  t.mock.method(Owner, "findOne", () => ({ select: async () => null }));
+  t.mock.method(VetAccount, "findOne", () => ({ select: async () => ({ veterinar_id: 3, username: "shared" }) }));
+
+  assert.equal(await authService.login({ username: "shared", password: "secret" }), null);
+});
+
+test("owner creation prevents usernames already used by another role", async (t) => {
+  databaseReady(t);
+  t.mock.method(Admin, "exists", async () => false);
+  t.mock.method(Owner, "exists", async () => false);
+  t.mock.method(VetAccount, "exists", async (query) => query.username === "vet-user");
+  const create = t.mock.method(Owner, "create", async () => assert.fail("Owner must not be created"));
+
+  await assert.rejects(
+    authService.createOwner({
+      ime: "Mila", prezime: "Test", adresa: "Adresa", tel: "061123456",
+      email: "mila@example.com", username: "vet-user", password: "password-123",
+    }),
+    (error) => error.status === 422 && Boolean(error.details.username),
+  );
+  assert.equal(create.mock.callCount(), 0);
+});
+
+test("initial administrator creation refuses a username owned by another role", async (t) => {
+  const previousUsername = process.env.ADMIN_USERNAME;
+  const previousPassword = process.env.ADMIN_PASSWORD;
+  process.env.ADMIN_USERNAME = "existing-owner";
+  process.env.ADMIN_PASSWORD = "admin-password";
+  t.after(() => {
+    if (previousUsername === undefined) delete process.env.ADMIN_USERNAME;
+    else process.env.ADMIN_USERNAME = previousUsername;
+    if (previousPassword === undefined) delete process.env.ADMIN_PASSWORD;
+    else process.env.ADMIN_PASSWORD = previousPassword;
+  });
+  t.mock.method(Admin, "exists", async () => false);
+  t.mock.method(Owner, "exists", async () => true);
+  t.mock.method(VetAccount, "exists", async () => false);
+  const create = t.mock.method(Admin, "create", async () => assert.fail("Admin must not be created"));
+
+  await assert.rejects(adminBootstrap.ensureInitialAdmin(), /već se koristi/);
+  assert.equal(create.mock.callCount(), 0);
+});
+
+test("startup duplicate reporting lists cross-role usernames without changing accounts", async (t) => {
+  t.mock.method(Admin, "distinct", async () => ["shared", "admin-only"]);
+  t.mock.method(Owner, "distinct", async () => ["shared"]);
+  t.mock.method(VetAccount, "distinct", async () => ["shared", "vet-only"]);
+  const report = t.mock.method(console, "error", () => {});
+
+  const duplicates = await usernameService.reportCrossRoleDuplicates();
+
+  assert.deepEqual(duplicates, [{ username: "shared", roles: ["admin", "owner", "vet"] }]);
+  assert.equal(report.mock.callCount(), 1);
+  assert.match(report.mock.calls[0].arguments[0], /no accounts were changed/i);
 });
 
 test("password change invalidates old tokens and password while new credentials remain valid", async (t) => {
@@ -156,6 +233,7 @@ test("password change invalidates old tokens and password while new credentials 
     },
   }));
   t.mock.method(Admin, "findOne", () => ({ select: async () => null }));
+  t.mock.method(VetAccount, "findOne", () => ({ select: async () => null }));
   const previousToken = jwt.createToken(owner.vlasnik_id, "owner", owner.tokenVersion);
 
   await assert.rejects(
@@ -208,6 +286,29 @@ test("administrator cannot update an existing owner's password through owner man
   );
 });
 
+test("owner updates reject usernames already assigned to another role", async (t) => {
+  databaseReady(t);
+  const owner = {
+    _id: 5,
+    username: "mila",
+    status: 1,
+    save: async () => assert.fail("Owner must not be updated"),
+  };
+  t.mock.method(Owner, "findOne", () => ({
+    then(resolve, reject) {
+      return Promise.resolve(owner).then(resolve, reject);
+    },
+  }));
+  t.mock.method(Owner, "exists", async () => false);
+  t.mock.method(Admin, "exists", async () => true);
+  t.mock.method(VetAccount, "exists", async () => false);
+
+  await assert.rejects(
+    ownerService.update(5, { username: "admin-name" }),
+    (error) => error.status === 422 && Boolean(error.details.username),
+  );
+});
+
 test("pet lists and lookups are scoped to the authenticated owner", async (t) => {
   databaseReady(t);
   const owner = { role: "owner", user: { vlasnik_id: 7 } };
@@ -237,7 +338,7 @@ test("role authorization denies owners access to admin-only actions", () => {
 
   authorize("admin")({ auth: { role: "owner" } }, response, () => { nextCalled = true; });
   assert.equal(status, 403);
-  assert.equal(payload.message, "Forbidden");
+  assert.equal(payload.message, "Nemate dozvolu za ovu radnju.");
   assert.equal(nextCalled, false);
 
   authorize("owner", "admin")({ auth: { role: "admin" } }, response, () => { nextCalled = true; });
@@ -300,9 +401,9 @@ test("authentication accepts a valid token and rejects stale owner token version
 
 test("reservation creation rejects overlapping appointments and never persists them", async (t) => {
   databaseReady(t);
-  t.mock.method(Pet, "findOne", async () => ({ vlasnik_id: 5, ljubimac_id: 8 }));
+  t.mock.method(Pet, "findOne", async () => ({ vlasnik_id: 5, ljubimac_id: 8, vrsta: "Pas", kategorija: "Kućni ljubimci" }));
   t.mock.method(Owner, "findOne", async () => ({ vlasnik_id: 5 }));
-  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 3 }));
+  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 3, specijalizacija: "Kućni ljubimci" }));
   const appointment = new Date("2027-01-15T10:00:00+01:00");
   t.mock.method(Reservation, "find", async () => [
     { datum: new Date(appointment.getTime() + 10 * 60 * 1000) },
@@ -322,9 +423,9 @@ test("reservation creation rejects overlapping appointments and never persists t
 
 test("reservation creation persists a valid appointment and rejects times outside clinic hours", async (t) => {
   databaseReady(t);
-  t.mock.method(Pet, "findOne", async () => ({ vlasnik_id: 5, ljubimac_id: 8 }));
+  t.mock.method(Pet, "findOne", async () => ({ vlasnik_id: 5, ljubimac_id: 8, vrsta: "Pas", kategorija: "Kućni ljubimci" }));
   t.mock.method(Owner, "findOne", async () => ({ vlasnik_id: 5 }));
-  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 3 }));
+  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 3, specijalizacija: "Kućni ljubimci" }));
   t.mock.method(Reservation, "find", async () => []);
   t.mock.method(Counter, "findOneAndUpdate", async () => ({ sequence: 91 }));
   let created;
@@ -357,11 +458,42 @@ test("reservation creation persists a valid appointment and rejects times outsid
   );
 });
 
+test("reservation rejects unknown categories and mismatched veterinarian specialization", async (t) => {
+  databaseReady(t);
+  t.mock.method(Owner, "findOne", async () => ({ vlasnik_id: 5 }));
+  let pet = { vlasnik_id: 5, ljubimac_id: 8, vrsta: "Nepoznata vrsta" };
+  let vet = { veterinar_id: 3, specijalizacija: "Kućni ljubimci" };
+  t.mock.method(Pet, "findOne", async () => pet);
+  t.mock.method(Vet, "findOne", async () => vet);
+
+  await assert.rejects(
+    reservationService.create({
+      datum: "2027-01-15T10:00:00+01:00",
+      ljubimac_id: 8,
+      veterinar_id: 3,
+    }, { role: "owner", user: { vlasnik_id: 5 } }),
+    (error) => error.status === 422
+      && error.message === "Potrebno je dopuniti kategoriju ljubimca prije zakazivanja termina.",
+  );
+
+  pet = { vlasnik_id: 5, ljubimac_id: 8, vrsta: "Pas", kategorija: "Kućni ljubimci" };
+  vet = { veterinar_id: 3, specijalizacija: "Egzotični ljubimci" };
+  await assert.rejects(
+    reservationService.create({
+      datum: "2027-01-15T10:00:00+01:00",
+      ljubimac_id: 8,
+      veterinar_id: 3,
+    }, { role: "owner", user: { vlasnik_id: 5 } }),
+    (error) => error.status === 422
+      && error.message === "Odabrani veterinar nije specijalizovan za ovu kategoriju životinja.",
+  );
+});
+
 test("a pet cannot have overlapping appointments with another veterinarian", async (t) => {
   databaseReady(t);
-  t.mock.method(Pet, "findOne", async () => ({ vlasnik_id: 5, ljubimac_id: 8 }));
+  t.mock.method(Pet, "findOne", async () => ({ vlasnik_id: 5, ljubimac_id: 8, vrsta: "Pas", kategorija: "Kućni ljubimci" }));
   t.mock.method(Owner, "findOne", async () => ({ vlasnik_id: 5 }));
-  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 4 }));
+  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 4, specijalizacija: "Kućni ljubimci" }));
   const appointment = new Date("2027-01-15T10:00:00+01:00");
   let queryCount = 0;
   t.mock.method(Reservation, "find", async () => {
@@ -403,9 +535,83 @@ test("reservation availability returns occupied timestamps for an active vet", a
   assert.equal(select.mock.callCount(), 1);
 });
 
+test("owners create pending reservations and admins create confirmed reservations", async (t) => {
+  databaseReady(t);
+  t.mock.method(Pet, "findOne", async () => ({ vlasnik_id: 5, ljubimac_id: 8, vrsta: "Pas", kategorija: "Kućni ljubimci" }));
+  t.mock.method(Owner, "findOne", async () => ({ vlasnik_id: 5 }));
+  t.mock.method(Vet, "findOne", async () => ({ veterinar_id: 3, specijalizacija: "Kućni ljubimci" }));
+  t.mock.method(Reservation, "find", async () => []);
+  t.mock.method(Counter, "findOneAndUpdate", async () => ({ sequence: 92 }));
+  let ownerCreated;
+  t.mock.method(Reservation, "create", async (values) => {
+    ownerCreated = { _id: values._id, ...values };
+    return ownerCreated;
+  });
+  t.mock.method(Reservation, "findById", () => queryResult(ownerCreated));
+
+  const ownerResult = await reservationService.create({
+    datum: "2027-01-15T10:00:00+01:00",
+    ljubimac_id: 8,
+    veterinar_id: 3,
+  }, { role: "owner", user: { vlasnik_id: 5 } });
+  assert.equal(ownerResult.status, "PENDING");
+
+  const adminResult = await reservationService.create({
+    datum: "2027-01-16T10:00:00+01:00",
+    ljubimac_id: 8,
+    veterinar_id: 3,
+  }, { role: "admin", user: { admin_id: 1 } });
+  assert.equal(adminResult.status, "CONFIRMED");
+});
+
+test("reservation cancellation preserves the document and releases active status", async (t) => {
+  databaseReady(t);
+  const reservation = {
+    _id: 25,
+    rezervacija_id: 25,
+    vlasnik_id: 5,
+    status: "CONFIRMED",
+    datum: new Date("2099-01-15T10:00:00+01:00"),
+  };
+  t.mock.method(Reservation, "findById", async () => reservation);
+  let update;
+  t.mock.method(Reservation, "findOneAndUpdate", async (query, values) => {
+    update = { query, values };
+    return { ...reservation, ...values.$set };
+  });
+
+  const result = await reservationService.changeStatus(
+    "25",
+    "CANCELLED",
+    { role: "owner", user: { vlasnik_id: 5 } }
+  );
+  assert.equal(result.status, "CANCELLED");
+  assert.equal(update.values.$set.cancelledByRole, "owner");
+});
+
+test("owner cannot confirm or change another owner's reservation", async (t) => {
+  databaseReady(t);
+  t.mock.method(Reservation, "findById", async () => ({
+    _id: 26,
+    rezervacija_id: 26,
+    vlasnik_id: 5,
+    status: "PENDING",
+    datum: new Date("2099-01-15T10:00:00+01:00"),
+  }));
+
+  await assert.rejects(
+    reservationService.changeStatus("26", "CONFIRMED", { role: "owner", user: { vlasnik_id: 5 } }),
+    (error) => error.status === 409
+  );
+  await assert.rejects(
+    reservationService.changeStatus("26", "CANCELLED", { role: "owner", user: { vlasnik_id: 7 } }),
+    (error) => error.status === 403
+  );
+});
+
 test("decimal pet weight and real calendar dates are validated without rounding", async () => {
   const validators = (await import("../src/validators/entities.js")).default;
-  const valid = { ime: "Mila", vrsta: "Pas", rasa: "Mješanac", pol: "Ž", datum_rodjenja: "2020-02-29", tezina: "4.75" };
+  const valid = { ime: "Mila", vrsta: "Pas", kategorija: "Kućni ljubimci", rasa: "Mješanac", pol: "Ž", datum_rodjenja: "2020-02-29", tezina: "4.75" };
   assert.deepEqual(validators.createPet(valid), {});
   assert.equal(valid.tezina, 4.75);
 
@@ -413,4 +619,26 @@ test("decimal pet weight and real calendar dates are validated without rounding"
   assert.ok(validators.createPet(invalidDate).datum_rodjenja);
   const invalidDecimal = { ...valid, tezina: "NaN" };
   assert.ok(validators.createPet(invalidDecimal).tezina);
+});
+
+test("pet creation accepts an omitted breed", async (t) => {
+  databaseReady(t);
+  t.mock.method(Counter, "findOneAndUpdate", async () => ({ sequence: 44 }));
+  let created;
+  t.mock.method(Pet, "create", async (values) => {
+    created = values;
+    return values;
+  });
+
+  const result = await petService.create({
+    ime: "Mila",
+    vrsta: "Pas",
+    kategorija: "Kućni ljubimci",
+    pol: "Ž",
+    datum_rodjenja: "2020-02-29",
+    tezina: 4.75,
+  }, { role: "owner", user: { vlasnik_id: 7 } });
+
+  assert.equal(result.ime, "Mila");
+  assert.equal(Object.hasOwn(created, "rasa"), false);
 });

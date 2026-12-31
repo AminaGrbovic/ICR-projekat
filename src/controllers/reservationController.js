@@ -1,18 +1,26 @@
 import reservationService from "../services/reservationService.js";
+import notificationService from "../services/notificationService.js";
 
 async function getAll(req, res) {
   res.json(await reservationService.getAll(req.auth));
 }
 
 async function create(req, res) {
-  res.status(201).json(
-    await reservationService.create(req.body, req.auth)
-  );
+  const reservation = await reservationService.create(req.body, req.auth);
+  await notificationService.onReservationCreated(reservation, req.auth);
+  res.status(201).json(reservation);
 }
 
 async function remove(req, res) {
-  await reservationService.remove(req.params.id, req.auth);
-  res.json({ message: "Rezervacija je obrisana." });
+  const reservation = await reservationService.remove(req.params.id, req.auth);
+  await notificationService.onReservationStatusChanged(reservation, "CANCELLED", req.auth);
+  res.json({ message: "Termin je otkazan i ostaje evidentiran u istoriji." });
+}
+
+async function changeStatus(req, res) {
+  const reservation = await reservationService.changeStatus(req.params.id, req.body.status, req.auth);
+  await notificationService.onReservationStatusChanged(reservation, req.body.status, req.auth);
+  res.json(reservation);
 }
 
 async function availability(req, res) {
@@ -21,4 +29,4 @@ async function availability(req, res) {
   res.json(await reservationService.availability(vetId, date, req.auth));
 }
 
-export default { getAll, create, remove, availability };
+export default { getAll, create, remove, changeStatus, availability };
