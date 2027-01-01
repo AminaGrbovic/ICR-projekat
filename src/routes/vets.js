@@ -18,6 +18,7 @@ router.post(
   asyncHandler(controller.createAccount)
 );
 router.get("/:id", asyncHandler(controller.getById));
+router.patch("/:id/reactivate", authorize("admin"), asyncHandler(controller.reactivate));
 router.post("/", authorize("admin"), validate(validators.createVet), asyncHandler(controller.create));
 router.put("/:id", authorize("admin"), validate(validators.updateVet), asyncHandler(controller.update));
 router.delete("/:id", authorize("admin"), asyncHandler(controller.remove));

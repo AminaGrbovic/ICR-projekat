@@ -19,6 +19,7 @@ router.get("/", asyncHandler(controller.getAll));
 router.get("/:id", asyncHandler(controller.getById));
 router.post("/", validate(validators.createPet), asyncHandler(controller.create));
 router.put("/:id", validate(validators.updatePet), asyncHandler(controller.update));
+router.patch("/:id/reactivate", authorize("admin"), asyncHandler(controller.reactivate));
 router.delete("/:id", asyncHandler(controller.remove));
 
 export default router;

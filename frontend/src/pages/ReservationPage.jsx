@@ -155,6 +155,7 @@ export default function ReservationPage({ role, toast }) {
   const [booking, setBooking] = useState(null);
   const [recommendationBooking, setRecommendationBooking] = useState(false);
   const [detail, setDetail] = useState(null);
+  const [dayAgenda, setDayAgenda] = useState(null);
   const [recommendation, setRecommendation] = useState(null);
   const [examinationForm, setExaminationForm] = useState(null);
   const [selectedExamination, setSelectedExamination] = useState(null);
@@ -190,7 +191,10 @@ export default function ReservationPage({ role, toast }) {
     const mediaQuery = window.matchMedia?.("(max-width: 600px)");
     if (!mediaQuery) return undefined;
 
-    const updateViewport = (event) => setIsMobileViewport(event.matches);
+    const updateViewport = (event) => {
+      setIsMobileViewport(event.matches);
+      if (event.matches) setView("table");
+    };
     updateViewport(mediaQuery);
     if (mediaQuery.addEventListener) {
       mediaQuery.addEventListener("change", updateViewport);
@@ -405,6 +409,9 @@ export default function ReservationPage({ role, toast }) {
       const key = clinicDateKey(visit.datum);
       map.set(key, [...(map.get(key) || []), visit]);
     });
+    map.forEach((items, key) => map.set(key, [...items].sort((left, right) =>
+      new Date(left.datum).getTime() - new Date(right.datum).getTime()
+    )));
     return map;
   }, [filteredReservations]);
 
@@ -918,13 +925,13 @@ export default function ReservationPage({ role, toast }) {
                   <span className="calendar-date">{day}</span>
                   {visits.length > 0 && (
                     <span className="calendar-reservations">
-                      <button type="button" className="calendar-mobile-count" aria-label={`${visits.length} rezervacija, pogledaj detalje`} onClick={(event) => { event.stopPropagation(); openDetailVisit(visits[0]); }}>{visits.length}</button>
+                      <button type="button" className="calendar-mobile-count" aria-label={`${visits.length} rezervacija, pogledaj sve termine dana`} onClick={(event) => { event.stopPropagation(); setDayAgenda({ key, visits, recommendations: dayRecommendations }); }}>{visits.length}</button>
                       {visits.slice(0, 3).map((visit) => (
                         <button type="button" className="calendar-reservation" key={visit.rezervacija_id} onClick={(event) => { event.stopPropagation(); openDetailVisit(visit); }}>
                           <i /><span>{getPet(visit)}</span><time>{new Date(visit.datum).toLocaleTimeString("sr-Latn", { hour: "2-digit", minute: "2-digit" })}</time>
                         </button>
                       ))}
-                      {visits.length > 3 && <span className="calendar-more">+{visits.length - 3} još</span>}
+                      {visits.length > 3 && <button type="button" className="calendar-more" onClick={(event) => { event.stopPropagation(); setDayAgenda({ key, visits, recommendations: dayRecommendations }); }}>+{visits.length - 3} još</button>}
                     </span>
                   )}
                   {dayRecommendations.length > 0 && (
@@ -937,7 +944,7 @@ export default function ReservationPage({ role, toast }) {
                           <CalendarCheck2 size={15} /><span>{record.pet?.ime || "Ljubimac"}</span>
                         </button>
                       ))}
-                      {dayRecommendations.length > 2 && <span className="calendar-recommendation-more">+{dayRecommendations.length - 2} još</span>}
+                      {dayRecommendations.length > 2 && <button type="button" className="calendar-recommendation-more" onClick={(event) => { event.stopPropagation(); setDayAgenda({ key, visits, recommendations: dayRecommendations }); }}>+{dayRecommendations.length - 2} još</button>}
                     </span>
                   )}
                   {!isVet && !past && <span className="calendar-add"><Plus size={15} /></span>}
@@ -1172,6 +1179,31 @@ export default function ReservationPage({ role, toast }) {
             })()}
             <button className="button primary" onClick={() => setDetail(null)}>Zatvori</button>
           </div>
+        </section>
+      </div>, document.body
+    )}
+    {dayAgenda && createPortal(
+      <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setDayAgenda(null); }}>
+        <section className="modal-card form-modal day-agenda-modal" role="dialog" aria-modal="true" aria-labelledby="day-agenda-title">
+          <div className="modal-heading">
+            <div><span className="section-kicker">PREGLED DANA</span><h2 id="day-agenda-title">{formatCalendarDate(dayAgenda.key)}</h2></div>
+            <button type="button" className="icon-button modal-close" onClick={() => setDayAgenda(null)} aria-label="Zatvori pregled dana"><X size={19} /></button>
+          </div>
+          <div className="dialog-scroll day-agenda-list">
+            {[...dayAgenda.visits].sort((left, right) => new Date(left.datum).getTime() - new Date(right.datum).getTime()).map((visit) => (
+              <button type="button" className="day-agenda-entry" key={`visit-${visit.rezervacija_id}`} onClick={() => { setDayAgenda(null); openDetailVisit(visit); }}>
+                <Clock3 size={16} /><strong>{new Date(visit.datum).toLocaleTimeString("sr-Latn", { hour: "2-digit", minute: "2-digit", timeZone: CLINIC_TIME_ZONE })}</strong>
+                <span>{getPet(visit)}</span><span>{getVet(visit)}</span><span>{reservationStatusLabels[String(visit.status || "CONFIRMED").toUpperCase()] || "Status nije evidentiran"}</span>
+              </button>
+            ))}
+            {dayAgenda.recommendations.map((record) => (
+              <button type="button" className="day-agenda-entry recommendation-agenda-entry" key={`recommendation-${record.pregled_id}`} onClick={() => { setDayAgenda(null); setRecommendation(record); }}>
+                <CalendarCheck2 size={16} /><strong>Preporučena kontrola</strong><span>{record.pet?.ime || "Ljubimac"}</span>{record.veterinar && <span>Dr {record.veterinar.ime} {record.veterinar.prezime}</span>}
+              </button>
+            ))}
+            {!dayAgenda.visits.length && !dayAgenda.recommendations.length && <div className="empty-state"><CalendarDays size={24} /><p>Nema termina za izabrani dan.</p></div>}
+          </div>
+          <div className="modal-actions"><button type="button" className="button primary" onClick={() => setDayAgenda(null)}>Vratite se na kalendar</button></div>
         </section>
       </div>, document.body
     )}

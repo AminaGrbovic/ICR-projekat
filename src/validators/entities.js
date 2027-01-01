@@ -113,11 +113,17 @@ function createPet(body) {
     errors.kategorija = ["Izabrana vrsta i kategorija nisu usklađene."];
   }
   optionalString(body, "rasa", errors, "Rasa", { max: 255 });
-  requiredString(body, "pol", errors, "Pol", { max: 50 });
-  if (!Object.hasOwn(body, "datum_rodjenja") || body.datum_rodjenja === null || body.datum_rodjenja === "") {
-    errors.datum_rodjenja = ["Ovo polje je obavezno."];
-  } else {
+  if (!["Mužjak", "Ženka"].includes(body.pol)) {
+    errors.pol = ["Odaberite pol: Mužjak ili Ženka."];
+  }
+  if (body.datum_rodjenja_nepoznat !== true) {
+    if (!Object.hasOwn(body, "datum_rodjenja") || body.datum_rodjenja === null || body.datum_rodjenja === "") {
+      errors.datum_rodjenja = ["Ovo polje je obavezno."];
+    } else {
     optionalDate(body, "datum_rodjenja", errors, "Datum rođenja", { notFuture: true });
+    }
+  } else if (Object.hasOwn(body, "datum_rodjenja") && body.datum_rodjenja !== "") {
+    errors.datum_rodjenja = ["Kada je datum rođenja nepoznat, ne unosi se vrijednost datuma."];
   }
   if (!Object.hasOwn(body, "tezina") || body.tezina === null || body.tezina === "") {
     errors.tezina = ["Ovo polje je obavezno."];
@@ -148,8 +154,16 @@ function updatePet(body) {
     }
   }
   optionalString(body, "rasa", errors, "Rasa", { max: 255 });
-  optionalString(body, "pol", errors, "Pol", { max: 50 });
-  optionalDate(body, "datum_rodjenja", errors, "Datum rođenja", { notFuture: true });
+  if (Object.hasOwn(body, "pol") && !["Mužjak", "Ženka"].includes(body.pol)) {
+    errors.pol = ["Odaberite pol: Mužjak ili Ženka."];
+  }
+  if (body.datum_rodjenja_nepoznat === true) {
+    if (Object.hasOwn(body, "datum_rodjenja") && body.datum_rodjenja !== null && body.datum_rodjenja !== "") {
+      errors.datum_rodjenja = ["Kada je datum rođenja nepoznat, ne unosi se vrijednost datuma."];
+    }
+  } else {
+    optionalDate(body, "datum_rodjenja", errors, "Datum rođenja", { notFuture: true });
+  }
   optionalNumber(body, "tezina", errors, "Težina", { positive: true });
   optionalInteger(body, "vlasnik_id", errors, "Vlasnik");
   return errors;

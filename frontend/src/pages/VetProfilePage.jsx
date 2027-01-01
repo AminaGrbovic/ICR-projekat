@@ -57,6 +57,10 @@ export default function VetProfilePage({ toast, onPasswordChanged, onLogout }) {
       setPasswordError("Nova lozinka mora imati najmanje 8 karaktera.");
       return;
     }
+    if (new TextEncoder().encode(values.new_password).length > 72) {
+      setPasswordError("Nova lozinka smije imati najviše 72 UTF-8 bajta.");
+      return;
+    }
     if (values.new_password !== values.confirm_password) {
       setPasswordError("Potvrda lozinke mora biti identična novoj lozinci.");
       return;
@@ -112,9 +116,9 @@ export default function VetProfilePage({ toast, onPasswordChanged, onLogout }) {
         <form className="form-stack password-form" onSubmit={changePassword} onKeyDown={handleFormEnter}>
           {passwordError && <div className="inline-error" role="alert">{passwordError}</div>}
           <div className="profile-fields">
-            <label>Trenutna lozinka<PasswordInput name="current_password" autoComplete="current-password" value={values.current_password} onChange={updatePassword} required /></label>
-            <label>Nova lozinka<PasswordInput name="new_password" autoComplete="new-password" minLength={8} value={values.new_password} onChange={updatePassword} required /></label>
-            <label>Potvrdi novu lozinku<PasswordInput name="confirm_password" autoComplete="new-password" minLength={8} value={values.confirm_password} onChange={updatePassword} required /></label>
+            <label>Trenutna lozinka<PasswordInput name="current_password" autoComplete="current-password" maxLength={72} value={values.current_password} onChange={updatePassword} required /></label>
+            <label>Nova lozinka<PasswordInput name="new_password" autoComplete="new-password" minLength={8} maxLength={72} value={values.new_password} onChange={updatePassword} required /></label>
+            <label>Potvrdi novu lozinku<PasswordInput name="confirm_password" autoComplete="new-password" minLength={8} maxLength={72} value={values.confirm_password} onChange={updatePassword} required /></label>
           </div>
           <div className="profile-actions">
             <span>Iz sigurnosnih razloga, nakon promjene prijavite se ponovo.</span>

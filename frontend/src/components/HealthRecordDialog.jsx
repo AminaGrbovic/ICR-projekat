@@ -15,6 +15,10 @@ const displayDate = (value) => {
   return value && Number.isFinite(date.getTime()) ? clinicDate.format(date) : "—";
 };
 
+const displayBirthDate = (value) => (
+  value && /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? displayDate(`${value}T00:00:00.000Z`) : "Nije poznat"
+);
+
 export default function HealthRecordDialog({ pet, onClose }) {
   const dialogRef = useRef(null);
   const [records, setRecords] = useState([]);
@@ -70,18 +74,26 @@ export default function HealthRecordDialog({ pet, onClose }) {
   };
 
   const retrySelected = () => selected && openRecord(selected);
+  const latestMeasured = [...records]
+    .filter((record) => record.tezina !== undefined && record.tezina !== null && record.tezina !== "")
+    .sort((a, b) => new Date(b.datum_pregleda).getTime() - new Date(a.datum_pregleda).getTime())[0];
 
   return createPortal(
     <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section ref={dialogRef} className="modal-card form-modal health-record-modal" role="dialog" aria-modal="true" aria-labelledby="health-record-title">
         <div className="modal-heading">
-          <div><span className="section-kicker">ZDRASTVENI KARTON</span><h2 id="health-record-title">{pet.ime || "Ljubimac"}</h2><p>Pregledi, nalazi i evidentirana terapija.</p></div>
+          <div><span className="section-kicker">ZDRAVSTVENI KARTON</span><h2 id="health-record-title">{pet.ime || "Ljubimac"}</h2><p>Pregledi, nalazi i evidentirana terapija.</p></div>
           <button type="button" className="icon-button modal-close" onClick={onClose} aria-label="Zatvori"><X size={19} /></button>
         </div>
         <div className="dialog-scroll">
           <div className="health-pet-summary">
             <div><PawPrint size={16} /><strong>{pet.vrsta || "Ljubimac"}</strong>{pet.rasa && <span>{pet.rasa}</span>}</div>
-            {pet.tezina !== undefined && pet.tezina !== null && pet.tezina !== "" && <span>Trenutna težina: {pet.tezina} kg</span>}
+            <div>
+              <span>Datum rođenja: {displayBirthDate(pet.datum_rodjenja)}</span>
+              <span>Težina iz profila: {pet.tezina !== undefined && pet.tezina !== null && pet.tezina !== "" ? `${pet.tezina} kg` : "Još nije evidentirana"}</span>
+              <span>Posljednja izmjerena težina: {latestMeasured ? `${latestMeasured.tezina} kg` : "Još nije evidentirana"}</span>
+              {latestMeasured && <span>Datum posljednjeg mjerenja: {displayDate(latestMeasured.datum_pregleda)}</span>}
+            </div>
           </div>
           {selected ? <div className="health-record-selected">
             <button type="button" className="health-record-back" onClick={() => { setSelected(null); setSelectedError(""); }}><span aria-hidden="true">←</span> Svi pregledi</button>

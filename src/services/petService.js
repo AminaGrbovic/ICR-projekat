@@ -5,6 +5,8 @@ import ids from "../utils/ids.js";
 import shared from "./shared.js";
 import Reservation from "../models/Reservation.js";
 import petCategories from "../config/petCategories.js";
+import reservationStatuses from "../config/reservationStatuses.js";
+import audit from "../utils/audit.js";
 
 const { assertDatabaseReady, AppError, notFound } = errors;
 const { idFromParam } = ids;
@@ -17,6 +19,9 @@ function validatePetValues(values, isCreate, existingPet = null) {
     : [];
 
   const fieldErrors = {};
+  if (values.pol !== undefined && !["Mužjak", "Ženka"].includes(values.pol)) {
+    fieldErrors.pol = ["Odaberite pol: Mužjak ili Ženka."];
+  }
 
   for (const field of requiredStrings) {
     if (
@@ -131,10 +136,16 @@ function withDerivedCategory(pet) {
   return value;
 }
 
-async function getAll(auth) {
+async function getAll(auth, filters = {}) {
   assertDatabaseReady();
-  const query = { status: 1 };
-  if (auth.role !== "admin") {
+  const query = {};
+  if (auth.role === "admin") {
+    if (filters.status === "active") query.status = 1;
+    else if (filters.status === "archived") query.status = 0;
+    else if (filters.status === "all") query.status = { $in: [0, 1] };
+    else query.status = 1;
+  } else {
+    query.status = { $in: [0, 1] };
     query.vlasnik_id = auth.user.vlasnik_id;
   }
   const pets = await Pet.find(query);
@@ -146,6 +157,11 @@ async function findActive(value) {
   return Number.isNaN(id) ? null : Pet.findOne({ _id: id, status: 1 });
 }
 
+async function findOwnedIncludingArchived(value) {
+  const id = idFromParam(value);
+  return Number.isNaN(id) ? null : Pet.findOne({ _id: id, status: { $in: [0, 1] } });
+}
+
 function checkOwnership(pet, auth) {
   if (auth.role !== "admin" && pet.vlasnik_id !== auth.user.vlasnik_id) {
     throw new AppError(403, "Forbidden");
@@ -154,7 +170,7 @@ function checkOwnership(pet, auth) {
 
 async function getById(value, auth) {
   assertDatabaseReady();
-  const pet = await findActive(value);
+  const pet = await (auth.role === "owner" ? findOwnedIncludingArchived(value) : findActive(value));
   if (!pet) {
     throw notFound("Pet not found");
   }
@@ -170,12 +186,35 @@ async function update(value, data, auth) {
   }
   checkOwnership(pet, auth);
   const values = pick(data, fields);
+  if (auth.role === "admin" && Object.hasOwn(values, "vlasnik_id") && values.vlasnik_id !== pet.vlasnik_id) {
+    if (await Reservation.exists({
+      ljubimac_id: pet.ljubimac_id,
+      status: { $in: [reservationStatuses.PENDING, reservationStatuses.CONFIRMED] },
+    })) {
+      throw new AppError(409, "Vlasništvo se ne može promijeniti dok ljubimac ima aktivne ili neriješene termine.");
+    }
+    const newOwner = await Owner.findOne({ _id: values.vlasnik_id, status: 1 });
+    if (!newOwner) {
+      throw new AppError(422, "Novi vlasnik ne postoji ili nije aktivan.");
+    }
+  }
+  if (data.datum_rodjenja_nepoznat === true) {
+    values.datum_rodjenja = "";
+  }
   validatePetValues(values, false, pet);
   if (auth.role !== "admin") {
     delete values.vlasnik_id;
   }
   Object.assign(pet, values);
   await pet.save();
+  if (auth.role === "admin" && Object.hasOwn(values, "vlasnik_id")) {
+    audit("pet_owner_changed", {
+      role: "admin",
+      userId: auth.user?.admin_id,
+      recordId: pet.ljubimac_id,
+      outcome: "success",
+    });
+  }
   return withDerivedCategory(pet);
 }
 
@@ -186,8 +225,11 @@ async function remove(value, auth) {
     throw notFound("Pet not found");
   }
   checkOwnership(pet, auth);
-  if (await Reservation.exists({ ljubimac_id: pet.ljubimac_id })) {
-    throw new AppError(409, "Ljubimac ne može biti obrisan jer ima rezervacije.");
+  if (await Reservation.exists({
+    ljubimac_id: pet.ljubimac_id,
+    status: { $in: [reservationStatuses.PENDING, reservationStatuses.CONFIRMED] },
+  })) {
+    throw new AppError(409, "Ljubimac ne može biti arhiviran dok ima aktivne ili neriješene termine.");
   }
   pet.status = 0;
   await pet.save();
@@ -196,6 +238,9 @@ async function remove(value, auth) {
 async function create(data, auth) {
   assertDatabaseReady();
   const values = pick(data, fields);
+  if (data.datum_rodjenja_nepoznat === true) {
+    values.datum_rodjenja = "";
+  }
   validatePetValues(values, true);
   if (auth.role === "admin") {
     const ownerId = Number(values.vlasnik_id);
@@ -219,4 +264,17 @@ async function create(data, auth) {
   return withDerivedCategory(pet);
 }
 
-export default { getAll, getById, update, remove, create };
+async function reactivate(value, auth) {
+  assertDatabaseReady();
+  if (auth.role !== "admin") throw new AppError(403, "Samo administrator može ponovo aktivirati ljubimca.");
+  const id = idFromParam(value);
+  const pet = await Pet.findOne({ _id: id, status: 0 });
+  if (!pet) throw notFound("Arhivirani ljubimac nije pronađen.");
+  const owner = await Owner.findOne({ _id: pet.vlasnik_id, status: 1 });
+  if (!owner) throw new AppError(409, "Ljubimca nije moguće aktivirati jer vlasnik nije aktivan.");
+  pet.status = 1;
+  await pet.save();
+  return withDerivedCategory(pet);
+}
+
+export default { getAll, getById, update, remove, create, reactivate };

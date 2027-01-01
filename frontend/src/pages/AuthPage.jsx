@@ -22,6 +22,10 @@ export default function AuthPage({ register = false, onSignIn, toast, initialMes
       setError("Popunite sva obavezna polja.");
       return;
     }
+    if (register && new TextEncoder().encode(values.password).length > 72) {
+      setError("Lozinka smije imati najviše 72 UTF-8 bajta.");
+      return;
+    }
     setError("");
     setBusy(true);
     try {
@@ -73,7 +77,7 @@ export default function AuthPage({ register = false, onSignIn, toast, initialMes
             </div>
           </>}
           <label>Korisničko ime<input name="username" value={values.username} onChange={update} required maxLength={register ? 255 : undefined} autoComplete="username" /></label>
-          <label>Lozinka<PasswordInput name="password" value={values.password} onChange={update} required minLength={register ? 8 : undefined} autoComplete={register ? "new-password" : "current-password"} /></label>
+          <label>Lozinka<PasswordInput name="password" value={values.password} onChange={update} required minLength={register ? 8 : undefined} maxLength={72} autoComplete={register ? "new-password" : "current-password"} /></label>
           <button className="button primary wide auth-submit" disabled={busy}>{busy ? "Sačekajte…" : register ? "Napravi nalog" : "Prijavi se"} <ArrowRight size={17} /></button>
         </form>
         <div className="auth-switch">{register ? "Već imate nalog?" : "Prvi put ste ovde?"} <Link to={register ? "/login" : "/register"}>{register ? "Prijavite se" : "Registrujte se"}</Link></div>

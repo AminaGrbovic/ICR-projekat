@@ -4,6 +4,8 @@ import adminBootstrap from "./services/adminBootstrap.js";
 import examinationService from "./services/examinationService.js";
 import usernameService from "./services/usernameService.js";
 import notificationService from "./services/notificationService.js";
+import SecurityAudit from "./models/SecurityAudit.js";
+import RevokedToken from "./models/RevokedToken.js";
 
 const port = process.env.PORT || 3000;
 
@@ -13,6 +15,14 @@ async function start() {
     await usernameService.reportCrossRoleDuplicates();
     await examinationService.ensureIndexes();
     await adminBootstrap.ensureInitialAdmin();
+    try {
+      await SecurityAudit.createCollection();
+      await SecurityAudit.syncIndexes();
+      await RevokedToken.createCollection();
+      await RevokedToken.syncIndexes();
+    } catch (error) {
+      console.error("Failed to initialize security audit indexes:", error.message);
+    }
     try {
       await notificationService.ensureIndexes();
     } catch (error) {

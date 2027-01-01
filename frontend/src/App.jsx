@@ -10,6 +10,7 @@ import ResourcePage from "./pages/ResourcePage.jsx";
 import ReservationPage from "./pages/ReservationPage.jsx";
 import VetProfilePage from "./pages/VetProfilePage.jsx";
 import NotificationBell from "./components/NotificationBell.jsx";
+import api from "./api.js";
 
 const storedSession = () => {
   try {
@@ -28,6 +29,7 @@ function Guard({ session, children }) {
 
 function AppLayout({ session, onLogout, toast, notify, children }) {
   const location = useLocation();
+  const [adminMenuOpen, setAdminMenuOpen] = useState(false);
   const desktopLinks = useMemo(() => session.role === "vet"
     ? [
         { to: "/dashboard", label: "Pregled", icon: LayoutDashboard },
@@ -72,12 +74,12 @@ function AppLayout({ session, onLogout, toast, notify, children }) {
       <div className="clinic-label">PAWS · AMBULANTA</div>
       <nav className="side-nav">
         <div className="desktop-nav-links">
-        {desktopLinks.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className={`nav-link ${location.pathname === to ? "active" : ""}`}>
+        {desktopLinks.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className={`nav-link ${location.pathname === to ? "active" : ""}`} aria-current={location.pathname === to ? "page" : undefined}>
           <Icon size={18} /><span>{label}</span>
         </Link>)}
         </div>
         <div className="mobile-nav-links" style={{ "--nav-count": mobileLinks.length }}>
-          {mobileLinks.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className={`nav-link ${location.pathname === to ? "active" : ""}`}>
+          {mobileLinks.map(({ to, label, icon: Icon }) => <Link key={to} to={to} className={`nav-link ${location.pathname === to ? "active" : ""}`} aria-current={location.pathname === to ? "page" : undefined}>
             <Icon size={17} /><span>{label}</span>
           </Link>)}
         </div>
@@ -88,7 +90,7 @@ function AppLayout({ session, onLogout, toast, notify, children }) {
       </div>
     </aside>
     <main className="main-panel">
-      <header className="topbar"><div className="mobile-brand"><PawPrint size={20} /> PAWS</div><div className="topbar-meta"><span className="status-dot" /> PAWS ambulanta <span className="topbar-divider">/</span> {session.role === "admin" ? "Administrator" : session.role === "vet" ? "Veterinar" : "Vlasnik"}</div><div className="topbar-user-area"><NotificationBell role={session.role} toast={notify} /><div className="topbar-user topbar-user-display">{session.user?.username}</div>{session.role === "admin" && <button className="topbar-user admin-mobile-logout" type="button" onClick={onLogout} aria-label={`Odjavi se, ${session.user?.username || "administrator"}`} title="Odjavi se">{session.user?.username}</button>}<button className="logout-icon-button" type="button" onClick={onLogout} aria-label="Odjavi se" title="Odjavi se"><LogOut size={17} /></button></div></header>
+      <header className="topbar"><div className="mobile-brand"><PawPrint size={20} /> PAWS</div><div className="topbar-meta"><span className="status-dot" /> PAWS ambulanta <span className="topbar-divider">/</span> {session.role === "admin" ? "Administrator" : session.role === "vet" ? "Veterinar" : "Vlasnik"}</div><div className="topbar-user-area"><NotificationBell role={session.role} toast={notify} /><div className="topbar-user topbar-user-display">{session.user?.username}</div>{session.role === "admin" && <div className="admin-user-menu"><button className="topbar-user admin-mobile-logout" type="button" onClick={() => setAdminMenuOpen((open) => !open)} aria-expanded={adminMenuOpen} aria-haspopup="menu" aria-label={`Korisnički meni, ${session.user?.username || "administrator"}`} title="Korisnički meni">{session.user?.username}</button>{adminMenuOpen && <div className="admin-menu-popover" role="menu"><button type="button" role="menuitem" onClick={() => onLogout()}><LogOut size={16} /> Odjavi se</button></div>}</div>}<button className="logout-icon-button" type="button" onClick={onLogout} aria-label="Odjavi se" title="Odjavi se"><LogOut size={17} /></button></div></header>
       <div className="page-wrap">{children}</div>
     </main>
     {toast && <div className={`toast ${toast.type}`} role="status">{toast.message}</div>}
@@ -132,7 +134,15 @@ export default function App() {
     setSession(value);
     notify(`Dobrodošli${user?.ime ? `, ${user.ime}` : ""}!`);
   };
-  const signOut = (message) => {
+  const signOut = async (message) => {
+    const token = localStorage.getItem("vet-token");
+    if (token) {
+      try {
+        await api.logout();
+      } catch {
+        // Local session cleanup is mandatory even if server revocation cannot be confirmed.
+      }
+    }
     localStorage.removeItem("vet-token");
     localStorage.removeItem("vet-session");
     setSession(null);

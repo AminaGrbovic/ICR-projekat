@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowDownWideNarrow, ArrowUpWideNarrow, ClipboardList, Eye, PawPrint, Pencil, Pill, Plus, Search, Stethoscope, Trash2, Users } from "lucide-react";
+import { Archive, ArrowDownWideNarrow, ArrowUpWideNarrow, ClipboardList, Eye, PawPrint, Pencil, Pill, Plus, Search, Stethoscope, Users } from "lucide-react";
 import api, { getApiError } from "../api.js";
 import DetailDialog from "../components/DetailDialog.jsx";
 import HealthRecordDialog from "../components/HealthRecordDialog.jsx";
@@ -51,8 +51,16 @@ const definitions = {
         { value: "Domaće životinje", label: "Domaće životinje" },
       ] },
       { name: "rasa", label: "Rasa", section: "O ljubimcu", placeholder: "npr. Zlatni retriver", required: false, maxLength: 255 },
-      { name: "pol", label: "Pol", section: "O ljubimcu", placeholder: "npr. Ženka, mužjak", required: true, maxLength: 255 },
-      { name: "datum_rodjenja", label: "Datum rođenja", section: "Dodatne informacije", type: "date", required: true },
+      { name: "pol", label: "Pol", section: "O ljubimcu", type: "select", required: true, options: [
+        { value: "", label: "Odaberite pol" },
+        { value: "Mužjak", label: "Mužjak" },
+        { value: "Ženka", label: "Ženka" },
+      ] },
+      { name: "datum_rodjenja_nepoznat", label: "Datum rođenja nije poznat", section: "Dodatne informacije", type: "checkbox", includeEmpty: true,
+        onChange: (value, applyChanges) => applyChanges(value ? { datum_rodjenja: "" } : {}) },
+      { name: "datum_rodjenja", label: "Datum rođenja", section: "Dodatne informacije", type: "date", required: true,
+        disabled: false,
+        onChange: undefined },
       { name: "tezina", label: "Težina (kg)", section: "Dodatne informacije", type: "number", min: 0.01, step: "0.01", placeholder: "npr. 4.5", required: true },
     ],
     adminOnly: false,
@@ -89,6 +97,7 @@ const valueFor = (record, field) => {
   if (value === undefined || value === null || value === "") return "—";
   if (field === "cijena") return Number(value).toFixed(2);
   if (field === "tezina") return `${value} kg`;
+  if (field === "datum_rodjenja") return String(value).match(/^\d{4}-\d{2}-\d{2}$/) ? String(value) : "Nije poznat";
   return String(value);
 };
 
@@ -114,6 +123,7 @@ export default function ResourcePage({ kind, role, toast }) {
   const [detailLoading, setDetailLoading] = useState(false);
   const [accountEditor, setAccountEditor] = useState(null);
   const [healthPet, setHealthPet] = useState(null);
+  const [archiveFilter, setArchiveFilter] = useState("active");
 
   const fields = useMemo(() => {
     if (kind === "owners" && editor?.mode === "create") {
@@ -136,7 +146,10 @@ export default function ResourcePage({ kind, role, toast }) {
     setLoading(true);
     setLoadError("");
     try {
-      const result = await spec.resource.list();
+      const statusFilter = kind !== "medicines" && admin
+        ? { status: archiveFilter }
+        : {};
+      const result = await spec.resource.list(statusFilter);
       if (!Array.isArray(result)) throw new Error("Server nije vratio očekivanu listu podataka.");
       setRecords(result);
       if (kind === "vets" && admin) {
@@ -160,7 +173,7 @@ export default function ResourcePage({ kind, role, toast }) {
     } finally {
       setLoading(false);
     }
-  }, [admin, kind, spec]);
+  }, [admin, archiveFilter, kind, spec]);
 
   const refreshOwners = useCallback(async () => {
     setOwnersLoading(true);
@@ -208,6 +221,15 @@ export default function ResourcePage({ kind, role, toast }) {
   };
 
   const save = async (payload) => {
+    if (kind === "pets" && admin && editor.mode === "edit"
+      && payload.vlasnik_id !== undefined
+      && Number(payload.vlasnik_id) !== Number(editor.record.vlasnik_id)) {
+      const previousOwner = editor.record.vlasnik_id;
+      const confirmed = window.confirm(
+        `Promijeniti vlasnika ljubimca „${editor.record.ime || "Ljubimac"}“ iz #${previousOwner} u #${payload.vlasnik_id}? Trenutni vlasnik će izgubiti pristup profilu i budućim zdravstvenim podacima, a novi vlasnik će dobiti pristup trenutnom kartonu. Ranija istorija rezervacija ostaje kod prethodnog vlasnika.`
+      );
+      if (!confirmed) return;
+    }
     try {
       if (editor.mode === "create") await spec.resource.create(payload);
       else await spec.resource.update(editor.record[spec.idKey], payload);
@@ -249,10 +271,24 @@ export default function ResourcePage({ kind, role, toast }) {
 
   const remove = async (record) => {
     const label = record.ime || record.naziv || record.username || spec.singular;
-    if (!window.confirm(`Da li sigurno želite da uklonite zapis „${label}“?`)) return;
+    if (!window.confirm(`Da li sigurno želite da arhivirate zapis „${label}“? Istorijski podaci će biti sačuvani.`)) return;
     try {
       await spec.resource.remove(record[spec.idKey]);
-      toast("Zapis je uklonjen.");
+      toast("Zapis je arhiviran; istorijski podaci su sačuvani.");
+      await refresh();
+    } catch (error) {
+      const message = getApiError(error);
+      setLoadError(message);
+      toast(message, "error");
+    }
+  };
+
+  const reactivate = async (record) => {
+    const label = record.ime || record.naziv || record.username || spec.singular;
+    if (!window.confirm(`Ponovo aktivirati zapis „${label}“?`)) return;
+    try {
+      await spec.resource.reactivate(record[spec.idKey]);
+      toast("Zapis je ponovo aktiviran.");
       await refresh();
     } catch (error) {
       const message = getApiError(error);
@@ -271,6 +307,7 @@ export default function ResourcePage({ kind, role, toast }) {
     <section className={`panel data-panel ${kind === "pets" ? "pet-data-panel" : ""}`}>
       <div className="table-toolbar"><div><strong>{loading ? "—" : records.length}</strong><span> {spec.title.toLocaleLowerCase()} ukupno</span></div>
         <div className="directory-tools"><label className="search-field"><Search size={16} /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={`Pretraži: ${spec.title.toLocaleLowerCase()}…`} aria-label={`Pretraži ${spec.title}`} /></label>
+          {admin && kind !== "medicines" && <label className="sort-field"><span>Status</span><select value={archiveFilter} onChange={(event) => setArchiveFilter(event.target.value)} aria-label="Filter aktivnih i arhiviranih zapisa"><option value="active">Aktivni</option><option value="archived">Arhivirani</option><option value="all">Svi zapisi</option></select></label>}
           <label className="sort-field"><span>Sortiraj</span><select value={sortKey} onChange={(event) => { setSortKey(event.target.value); setSortDirection(event.target.value === spec.idKey ? -1 : 1); }}><option value={spec.idKey}>Najnoviji dodati</option>{spec.columns.map(([field, label]) => <option value={field} key={field}>{label}</option>)}</select><button type="button" className="sort-direction" aria-label="Promeni smer sortiranja" onClick={() => setSortDirection((direction) => direction * -1)}>{sortDirection === 1 ? <ArrowDownWideNarrow size={16} /> : <ArrowUpWideNarrow size={16} />}</button></label>
         </div>
       </div>
@@ -284,8 +321,9 @@ export default function ResourcePage({ kind, role, toast }) {
           const accountStatus = kind === "vets" && admin ? vetAccounts[String(record.veterinar_id)] : null;
           const displayColumns = kind === "owners" ? [["tel", "Telefon"], ["adresa", "Adresa"]] : kind === "pets" ? spec.columns.slice(2) : kind === "vets" ? [["kontakt", "Kontakt"]] : [["cijena", "Cena"]];
           return <article className="record-card" key={record[spec.idKey]}>
-            <div className="record-card-top"><div className={`record-avatar record-avatar-${kind}`}><spec.icon size={20} /></div>{kind !== "pets" && <span className="record-id">#{record[spec.idKey]}</span>}<div className="record-actions"><button className="icon-button" title="Pogledaj detalje" aria-label={`Pogledaj detalje: ${title}`} disabled={detailLoading} onClick={() => openDetail(record)}><Eye size={16} /></button>{canEdit && <button className="icon-button" title="Izmeni zapis" aria-label={`Izmeni: ${title}`} onClick={() => setEditor({ mode: "edit", record })}><Pencil size={15} /></button>}{canDelete && <button className="icon-button danger-icon" title="Ukloni zapis" aria-label={`Ukloni: ${title}`} onClick={() => remove(record)}><Trash2 size={16} /></button>}</div></div>
+            <div className="record-card-top"><div className={`record-avatar record-avatar-${kind}`}><spec.icon size={20} /></div>{kind !== "pets" && <span className="record-id">#{record[spec.idKey]}</span>}<div className="record-actions"><button className="icon-button" title="Pogledaj detalje" aria-label={`Pogledaj detalje: ${title}`} disabled={detailLoading} onClick={() => openDetail(record)}><Eye size={16} /></button>{record.status !== 0 && canEdit && <button className="icon-button" title="Izmeni zapis" aria-label={`Izmeni: ${title}`} onClick={() => setEditor({ mode: "edit", record })}><Pencil size={15} /></button>}{record.status !== 0 && canDelete && <button className="icon-button danger-icon" title="Arhiviraj zapis" aria-label={`Arhiviraj: ${title}`} onClick={() => remove(record)}><Archive size={16} /></button>}{record.status === 0 && admin && <button className="icon-button" title="Ponovo aktiviraj zapis" aria-label={`Ponovo aktiviraj: ${title}`} onClick={() => reactivate(record)}><Archive size={16} /></button>}</div></div>
             <div className="record-card-title"><h2>{title || (kind === "pets" ? "Ljubimac" : `${spec.singular} #${record[spec.idKey]}`)}</h2><p>{subtitle}</p></div>
+            {kind === "pets" && record.status === 0 && <span className="record-tag">Arhivirano · samo čitanje</span>}
             {kind === "vets" && admin && <div className={`vet-account-status ${accountStatus?.hasAccount ? "created" : ""}`}>
               <span>{accountStatus?.error ? "Status naloga nije dostupan" : accountStatus?.hasAccount ? "Nalog je kreiran" : accountStatus ? "Nalog nije kreiran" : "Učitavam status naloga…"}</span>
               {accountStatus && !accountStatus.error && !accountStatus.hasAccount && <button type="button" className="button secondary" onClick={() => setAccountEditor(record)}>Kreiraj nalog</button>}

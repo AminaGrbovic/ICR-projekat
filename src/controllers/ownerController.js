@@ -6,7 +6,7 @@ async function create(req, res) {
 }
 
 async function getAll(req, res) {
-  res.json(await ownerService.getAll());
+  res.json(await ownerService.getAll(req.query));
 }
 
 async function getMe(req, res) {
@@ -30,4 +30,8 @@ async function remove(req, res) {
   res.json({ message: "Owner deleted successfully" });
 }
 
-export default { create, getAll, getMe, updateMe, getById, update, remove };
+async function reactivate(req, res) {
+  res.json(await ownerService.reactivate(req.params.id));
+}
+
+export default { create, getAll, getMe, updateMe, getById, update, remove, reactivate };

@@ -16,12 +16,16 @@ import authValidators from "../src/validators/auth.js";
 import jwt from "../src/utils/jwt.js";
 import app from "../src/app.js";
 import swaggerSpec from "../src/config/swagger.js";
+import RevokedToken from "../src/models/RevokedToken.js";
 
 const connection = database.mongoose.connection;
 
 function databaseReady(t) {
   const previous = connection.readyState;
   connection.readyState = 1;
+  t.mock.method(RevokedToken, "findOne", () => ({
+    select: async () => null,
+  }));
   t.after(() => {
     connection.readyState = previous;
   });

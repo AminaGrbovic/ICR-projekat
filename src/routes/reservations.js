@@ -5,6 +5,7 @@ import authorize from "../middleware/authorize.js";
 import validate from "../middleware/validate.js";
 import validator from "../validators/reservation.js";
 import asyncHandler from "../utils/asyncHandler.js";
+import reservationCreateLimit from "../middleware/reservationCreateLimit.js";
 
 const router = express.Router();
 router.use(authenticate, authorize("owner", "admin"));
@@ -13,6 +14,7 @@ router.get("/availability", asyncHandler(controller.availability));
 router.post(
   "/",
   authorize("owner", "admin"),
+  reservationCreateLimit,
   validate(validator.createReservation),
   asyncHandler(controller.create)
 );

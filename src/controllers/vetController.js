@@ -2,7 +2,7 @@ import vetService from "../services/vetService.js";
 import vetAccountService from "../services/vetAccountService.js";
 
 async function getAll(req, res) {
-  res.json(await vetService.getAll());
+  res.json(await vetService.getAll(req.query));
 }
 
 async function getById(req, res) {
@@ -22,6 +22,10 @@ async function remove(req, res) {
   res.json({ message: "Vet deleted successfully" });
 }
 
+async function reactivate(req, res) {
+  res.json(await vetService.reactivate(req.params.id));
+}
+
 async function count(req, res) {
   res.json({ count: await vetService.countActive() });
 }
@@ -34,4 +38,4 @@ async function createAccount(req, res) {
   res.status(201).json(await vetAccountService.createAccount(req.params.id, req.body));
 }
 
-export default { getAll, getById, create, update, remove, count, getAccount, createAccount };
+export default { getAll, getById, create, update, remove, reactivate, count, getAccount, createAccount };

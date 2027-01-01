@@ -1,56 +1,51 @@
-# Veterinary clinic Express API
+# PAWS veterinarska ambulanta
 
-This project migrates the API routes and business rules from the Laravel application into native ES modules. The existing `GET /` and `GET /api/health` endpoints remain available.
+PAWS je React/Vite i Node.js/Express aplikacija za upravljanje veterinarskom ambulantom. Podaci se čuvaju u MongoDB/Mongoose bazi.
 
-## Run
+## Uloge
 
-```bash
-npm install
-Copy-Item .env.example .env
-npm start
-```
+- **Vlasnik**: upravlja svojim ljubimcima, rezervacijama i zdravstvenim kartonima.
+- **Veterinar**: pregleda dodijeljene termine i evidentira medicinske preglede koje mu odgovaraju.
+- **Administrator**: upravlja vlasnicima, ljubimcima, veterinarima, lijekovima i svim rezervacijama.
 
-Set `JWT_SECRET` to the same secret used by Laravel if existing Laravel JWTs must be accepted. `npm run dev` starts the app with Node's watch mode. Swagger UI is available at `/api-docs`.
+## Glavne funkcionalnosti
 
-On first startup, the app creates an admin using `ADMIN_USERNAME` and `ADMIN_PASSWORD` from `.env` if that username does not already exist. For local development, set them to `admin` and `admin`; change the password before exposing the app outside your machine. The public registration endpoint (`POST /api/owners/register`) creates owner accounts only. Admins and owners can use `POST /api/login`.
+- Zajedničku prijavu za sve tri uloge i 60-minutne JWT sesije.
+- Statusne rezervacije `PENDING`, `CONFIRMED`, `COMPLETED`, `CANCELLED` i `NO_SHOW`.
+- Radno vrijeme, dostupnost termina i intervalnu provjeru zauzetosti.
+- Medicinske preglede, terapije, preporučene kontrole i zdravstvene kartone.
+- Notifikacije i podsjetnike za vlasnike i veterinare.
+- Arhiviranje vlasnika, ljubimaca i veterinara bez fizičkog brisanja istorijskih podataka.
+- JWT opoziv odjavom i sigurnu promjenu lozinke sa poništenjem prethodnih sesija.
 
-## Database integration
+## Pokretanje
 
-The server connects to MongoDB using `MONGODB_URI` from `.env` before it starts listening. For a local MongoDB instance, use:
-
-```env
-MONGODB_URI=mongodb://127.0.0.1:27017/vet_ambulanta
-```
-
-For MongoDB Atlas, set `MONGODB_URI` to the connection string provided by Atlas. The server reports a connection error and exits if the URI is missing or MongoDB cannot be reached.
-
-The Laravel repo does not contain migrations for its domain collections. Model fillable fields, primary keys, and relationships were used to define the MongoDB schemas. Before migrating SQL data, preserve the numeric legacy IDs and initialize the `counters` documents (`owners`, `pets`, `vets`, `medicines`, `reservations`) above each collection's current maximum ID.
-
-## Migrated API
-
-All Laravel API routes under `/api` are retained:
-
-- Authentication: `POST /api/owners/register`, `POST /api/login`
-- Veterinarians: count at `/public/vets-count` (authenticated owners and admins)
-- Medicines: list, read, create, update, and delete at `/medicine` (admin only)
-- Owners: admins can list, read, update, and deactivate any owner; owners can read/update their own profile at `/owners/me`
-- Pets: admins can manage all pets; owners can list, create, read, update, and deactivate only their own pets
-- Veterinarians: admins can manage veterinarians; authenticated owners can list/read them to book visits
-- Reservations: admins can manage all reservations; owners can list/cancel their own and book appointments only for their own pets
-
-## Run the full project
-
-The React/Vite clinic portal lives in `frontend/`. From the repository root, install all backend and frontend dependencies once, then start both servers with one command:
+Iz glavnog direktorijuma:
 
 ```powershell
-npm install
+npm ci
+Copy-Item .env.example .env
 npm run dev:all
 ```
 
-Vite opens the site automatically at [http://localhost:5173](http://localhost:5173). If the browser does not open, use that URL. Stop both servers with `Ctrl+C`.
+Backend je podrazumijevano na `http://127.0.0.1:3000`, a frontend na `http://localhost:5173`. Swagger je dostupan na `/api-docs`.
 
-Before the first run, make sure the root `.env` has the required MongoDB, JWT, and initial-admin settings (copy `.env.example` to `.env` if needed), and that MongoDB is running or the configured Atlas database is reachable. The frontend proxies API calls through Vite to the backend at `http://127.0.0.1:3000`; `VITE_API_URL` defaults to `/api`.
+Za `.env` postavite stvarni `MONGODB_URI`, `JWT_SECRET`, `ADMIN_USERNAME` i `ADMIN_PASSWORD`. Nemojte koristiti primjer kredencijala u produkciji.
 
-For separate development, `npm run dev` starts only the backend and `npm run dev:frontend` starts only the frontend.
+## Testovi i provjere
 
-Protected routes use `Authorization: Bearer <JWT>`. Owner and veterinarian deletion is a status change; deleting an owner also deactivates their active pets. API validation and reservation ownership/availability rules follow the Laravel controllers and services.
+```powershell
+npm test
+npm run test --workspace=frontend
+npm audit
+npm run build --workspace=frontend
+git diff --check
+```
+
+GitHub Actions CI pokreće iste backend i frontend testove, npm audit i production build na Node.js 22.
+
+## Konfiguracija
+
+- Render i Vercel konfiguracija ostaje van izvornog koda.
+- Frontend koristi `VITE_API_URL`; lokalna podrazumijevana vrijednost je `/api`.
+- Produkcijske tajne ne čuvati u Git repozitorijumu. `.env`, `node_modules` i `dist` su isključeni u `.gitignore`.

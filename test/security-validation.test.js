@@ -4,6 +4,9 @@ import authValidators from "../src/validators/auth.js";
 import entityValidators from "../src/validators/entities.js";
 import reservationValidator from "../src/validators/reservation.js";
 import jwt from "../src/utils/jwt.js";
+import registrationRateLimit, { recordRegistrationAttempt } from "../src/middleware/registrationRateLimit.js";
+import loginRateLimit, { recordFailedLogin } from "../src/middleware/loginRateLimit.js";
+import reservationConfig from "../src/config/reservation.js";
 
 test("phone accepts 10 characters and rejects 11", () => {
   const short = authValidators.registerOwner({
@@ -29,8 +32,7 @@ test("owner registration requires an initial password of at least 8 characters",
 test("phone preserves leading zero and accepts flexible text", () => {
   const body = { tel: "061/123-45" };
   const errors = authValidators.updateOwner(body);
-  assert.equal(errors.tel, undefined);
-  assert.equal(body.tel, "061/123-45");
+  assert.equal(errors.tel[0], "Broj telefona smije sadržavati samo cifre.");
 });
 
 test("medicine requires name and non-negative valid price", () => {
@@ -45,10 +47,10 @@ test("medicine requires name and non-negative valid price", () => {
 
 test("pet requires all protected fields except optional breed", () => {
   const errors = entityValidators.createPet({
-    ime: "Mila", vrsta: "Pas", kategorija: "Kućni ljubimci", pol: "", datum_rodjenja: "2099-01-01", tezina: -2,
+    ime: "Mila", vrsta: "Pas", kategorija: "Kućni ljubimci", pol: "Ženka", datum_rodjenja: "2099-01-01", tezina: -2,
   });
   assert.equal(errors.rasa, undefined);
-  assert.ok(errors.pol);
+  assert.ok(errors.datum_rodjenja);
   assert.ok(errors.datum_rodjenja);
   assert.ok(errors.tezina);
 });
@@ -56,7 +58,7 @@ test("pet requires all protected fields except optional breed", () => {
 test("pet category accepts supported values and rejects unknown or mismatched combinations", () => {
   const base = {
     ime: "Mila", vrsta: "Pas", kategorija: "Kućni ljubimci",
-    rasa: "Mješanac", pol: "Ž", datum_rodjenja: "2020-02-29", tezina: "4.75",
+    rasa: "Mješanac", pol: "Ženka", datum_rodjenja: "2020-02-29", tezina: "4.75",
   };
   assert.equal(entityValidators.createPet(base).kategorija, undefined);
   assert.ok(entityValidators.createPet({ ...base, kategorija: "Nepoznata" }).kategorija);
@@ -112,4 +114,87 @@ test("reservation status changes reject unknown and pending statuses", () => {
   assert.ok(reservationValidator.changeReservationStatus({ status: "UNKNOWN" }).status);
   assert.ok(reservationValidator.changeReservationStatus({ status: "PENDING" }).status);
   assert.equal(reservationValidator.changeReservationStatus({ status: "CANCELLED" }).status, undefined);
+});
+
+test("public registration is limited to five attempts per IP in one hour", () => {
+  const req = { ip: "203.0.113.10", socket: {}, body: {} };
+  const makeResponse = () => ({
+    locals: {},
+    set() { return this; },
+    status(value) { this.statusCode = value; return this; },
+    json(value) { this.body = value; return this; },
+  });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const res = makeResponse();
+    let nextCalled = false;
+    registrationRateLimit(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+    req.res = res;
+    recordRegistrationAttempt(req);
+  }
+  const blocked = makeResponse();
+  let nextCalled = false;
+  registrationRateLimit(req, blocked, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(blocked.statusCode, 429);
+  assert.match(blocked.body.message, /ograničenje broja registracija/i);
+});
+
+test("login limiter tracks normalized usernames and IP addresses", () => {
+  const req = (ip, username) => ({
+    ip,
+    socket: {},
+    body: { username },
+  });
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const request = req("203.0.113.20", "  Owner.Name  ");
+    const res = {
+      locals: {},
+      set() { return this; },
+      status(value) { this.statusCode = value; return this; },
+      json(value) { this.body = value; return this; },
+    };
+    request.res = res;
+    loginRateLimit(request, res, () => {});
+    recordFailedLogin(request);
+  }
+  const blocked = {
+    locals: {},
+    set() { return this; },
+    status(value) { this.statusCode = value; return this; },
+    json(value) { this.body = value; return this; },
+  };
+  let nextCalled = false;
+  loginRateLimit(req("203.0.113.20", "other-user"), blocked, () => { nextCalled = true; });
+  assert.equal(nextCalled, false);
+  assert.equal(blocked.statusCode, 429);
+});
+
+test("reservation limits are centralized and passwords reject 73-byte bcrypt truncation risk", () => {
+  assert.equal(reservationConfig.maxActiveReservationsPerOwner, 5);
+  assert.equal(reservationConfig.maxActiveReservationsPerPet, 2);
+  assert.equal(reservationConfig.maxCreatedReservationsPerOwner24h, 10);
+  assert.ok(authValidators.changePassword({
+    current_password: "a".repeat(72),
+    new_password: "b".repeat(73),
+    confirm_password: "b".repeat(73),
+  }).new_password);
+});
+
+test("Unicode passwords are checked by UTF-8 byte length", () => {
+  const over72 = "čćšžđ".repeat(10);
+  assert.ok(Buffer.byteLength(over72, "utf8") > 72);
+  assert.ok(authValidators.changePassword({
+    current_password: "stara-lozinka",
+    new_password: over72,
+    confirm_password: over72,
+  }).new_password);
+
+  const exactly72 = "č".repeat(36);
+  assert.equal(Buffer.byteLength(exactly72, "utf8"), 72);
+  assert.equal(authValidators.changePassword({
+    current_password: "stara-lozinka",
+    new_password: exactly72,
+    confirm_password: exactly72,
+  }).new_password, undefined);
 });

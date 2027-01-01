@@ -4,6 +4,7 @@ import ids from "../utils/ids.js";
 import shared from "./shared.js";
 import Reservation from "../models/Reservation.js";
 import petCategories from "../config/petCategories.js";
+import reservationStatuses from "../config/reservationStatuses.js";
 
 const { assertDatabaseReady, AppError, notFound, validationError } = errors;
 const { idFromParam } = ids;
@@ -12,9 +13,14 @@ const { createRecord, pick } = shared;
 const fields = ["ime", "prezime", "specijalizacija", "kontakt"];
 const allowedSpecializations = petCategories.VALUES;
 
-async function getAll() {
+async function getAll(filters = {}) {
   assertDatabaseReady();
-  return Vet.find({ status: 1 });
+  const query = {};
+  if (filters.status === "active") query.status = 1;
+  else if (filters.status === "archived") query.status = 0;
+  else if (filters.status === "all") query.status = { $in: [0, 1] };
+  else query.status = 1;
+  return Vet.find(query);
 }
 
 async function findActive(value) {
@@ -79,8 +85,11 @@ async function remove(value) {
   if (!vet) {
     throw notFound("Vet not found");
   }
-  if (await Reservation.exists({ veterinar_id: vet.veterinar_id })) {
-    throw new AppError(409, "Veterinar ne može biti obrisan jer ima aktivne rezervacije.");
+  if (await Reservation.exists({
+    veterinar_id: vet.veterinar_id,
+    status: { $in: [reservationStatuses.PENDING, reservationStatuses.CONFIRMED] },
+  })) {
+    throw new AppError(409, "Veterinar ne može biti arhiviran dok ima aktivne ili neriješene termine.");
   }
   vet.status = 0;
   await vet.save();
@@ -91,4 +100,14 @@ async function countActive() {
   return Vet.countDocuments({ status: 1 });
 }
 
-export default { getAll, getById, create, update, remove, countActive };
+async function reactivate(value) {
+  assertDatabaseReady();
+  const id = idFromParam(value);
+  const vet = await Vet.findOne({ _id: id, status: 0 });
+  if (!vet) throw notFound("Arhivirani veterinar nije pronađen.");
+  vet.status = 1;
+  await vet.save();
+  return vet;
+}
+
+export default { getAll, getById, create, update, remove, countActive, reactivate };

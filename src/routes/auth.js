@@ -6,11 +6,13 @@ import asyncHandler from "../utils/asyncHandler.js";
 import authenticate from "../middleware/authenticate.js";
 import authorize from "../middleware/authorize.js";
 import loginRateLimit from "../middleware/loginRateLimit.js";
+import registrationRateLimit from "../middleware/registrationRateLimit.js";
 
 const router = express.Router();
 
 router.post(
   "/owners/register",
+  registrationRateLimit,
   validate(validators.registerOwner),
   asyncHandler(controller.registerOwner)
 );
@@ -27,5 +29,6 @@ router.put(
   validate(validators.changePassword),
   asyncHandler(controller.changePassword)
 );
+router.post("/logout", authenticate, asyncHandler(controller.logout));
 
 export default router;

@@ -1,5 +1,6 @@
 import reservationService from "../services/reservationService.js";
 import notificationService from "../services/notificationService.js";
+import audit from "../utils/audit.js";
 
 async function getAll(req, res) {
   res.json(await reservationService.getAll(req.auth));
@@ -8,12 +9,14 @@ async function getAll(req, res) {
 async function create(req, res) {
   const reservation = await reservationService.create(req.body, req.auth);
   await notificationService.onReservationCreated(reservation, req.auth);
+  audit("reservation_created", { role: req.auth.role, userId: req.auth.user.vlasnik_id ?? req.auth.user.admin_id, recordId: reservation.rezervacija_id, outcome: "success" });
   res.status(201).json(reservation);
 }
 
 async function remove(req, res) {
   const reservation = await reservationService.remove(req.params.id, req.auth);
   await notificationService.onReservationStatusChanged(reservation, "CANCELLED", req.auth);
+  audit("reservation_cancelled", { role: req.auth.role, userId: req.auth.user.vlasnik_id ?? req.auth.user.admin_id, recordId: reservation.rezervacija_id, outcome: "success" });
   res.json({ message: "Termin je otkazan i ostaje evidentiran u istoriji." });
 }
 

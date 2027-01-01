@@ -380,8 +380,22 @@ async function getById(value, auth) {
     });
     if (!pet) throw new AppError(403, "Nemate dozvolu za pristup ovom zdravstvenom kartonu.");
   } else if (auth.role === "vet") {
-    if (examination.evidentirao_veterinar_id !== vetIdFromAuth(auth)) {
-      throw new AppError(403, "Nemate dozvolu za pristup ovom medicinskom pregledu.");
+    const veterinarianId = vetIdFromAuth(auth);
+    const ownsRecord = examination.evidentirao_veterinar_id === veterinarianId;
+    const assigned = !ownsRecord
+      ? await Reservation.exists({
+          veterinar_id: veterinarianId,
+          ljubimac_id: examination.ljubimac_id,
+          datum: { $gt: new Date(Date.now() - reservationConfig.durationMinutes * 60000) },
+          $or: [
+            { status: reservationStatuses.CONFIRMED },
+            { status: { $exists: false } },
+            { status: null },
+          ],
+        })
+      : true;
+    if (!assigned) {
+      throw new AppError(403, "Nemate dozvolu za pristup ovom medicinskom pregredu.");
     }
   } else if (auth.role !== "admin") {
     throw new AppError(403, "Nemate dozvolu za ovu radnju.");
@@ -417,7 +431,11 @@ async function getPetHistory(value, auth, filters = {}) {
   } else if (!["owner", "admin"].includes(auth.role)) {
     throw new AppError(403, "Nemate dozvolu za ovu radnju.");
   }
-  return getAll(auth, { ...filters, ljubimac_id: pet.ljubimac_id });
+  const query = { ljubimac_id: pet.ljubimac_id };
+  makeDateFilter(query, filters);
+  let examinations = Examination.find(query);
+  examinations = sortQuery(examinations, { datum_pregleda: -1, _id: -1 });
+  return hydrate(await examinations);
 }
 
 async function getMedicines(auth) {

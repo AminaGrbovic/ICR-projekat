@@ -10,12 +10,16 @@ import Pet from "../src/models/Pet.js";
 import Reservation from "../src/models/Reservation.js";
 import notificationService from "../src/services/notificationService.js";
 import swaggerSpec from "../src/config/swagger.js";
+import RevokedToken from "../src/models/RevokedToken.js";
 
 const connection = database.mongoose.connection;
 
 function databaseReady(t) {
   const previous = connection.readyState;
   connection.readyState = 1;
+  t.mock.method(RevokedToken, "findOne", () => ({
+    select: async () => null,
+  }));
   t.after(() => {
     connection.readyState = previous;
   });
