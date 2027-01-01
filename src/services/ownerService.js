@@ -5,6 +5,8 @@ import errors from "../utils/errors.js";
 import ids from "../utils/ids.js";
 import shared from "./shared.js";
 import usernameService from "./usernameService.js";
+import Reservation from "../models/Reservation.js";
+import reservationStatuses from "../config/reservationStatuses.js";
 
 const { assertDatabaseReady, notFound } = errors;
 const { idFromParam } = ids;
@@ -20,9 +22,14 @@ const fields = [
   "password",
 ];
 
-async function getAll() {
+async function getAll(filters = {}) {
   assertDatabaseReady();
-  return Owner.find({ status: 1 });
+  const query = {};
+  if (filters.status === "active") query.status = 1;
+  else if (filters.status === "archived") query.status = 0;
+  else if (filters.status === "all") query.status = { $in: [0, 1] };
+  else query.status = 1;
+  return Owner.find(query);
 }
 
 async function findActive(value) {
@@ -91,10 +98,26 @@ async function remove(value) {
   }
   const pets = await Pet.find({ vlasnik_id: owner.vlasnik_id, status: 1 }).select("_id");
   if (pets.length) {
-    throw new errors.AppError(409, "Vlasnik ne može biti obrisan jer ima povezane ljubimce.");
+    throw new errors.AppError(409, "Vlasnik ne može biti arhiviran dok ima aktivne ljubimce.");
+  }
+  if (await Reservation.exists({
+    vlasnik_id: owner.vlasnik_id,
+    status: { $in: [reservationStatuses.PENDING, reservationStatuses.CONFIRMED] },
+  })) {
+    throw new errors.AppError(409, "Vlasnik ne može biti arhiviran dok ima neriješene termine.");
   }
   owner.status = 0;
   await owner.save();
 }
 
-export default { getAll, getById, update, remove };
+async function reactivate(value) {
+  assertDatabaseReady();
+  const id = idFromParam(value);
+  const owner = await Owner.findOne({ _id: id, status: 0 });
+  if (!owner) throw notFound("Arhivirani vlasnik nije pronađen.");
+  owner.status = 1;
+  await owner.save();
+  return owner;
+}
+
+export default { getAll, getById, update, remove, reactivate };

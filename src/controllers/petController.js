@@ -1,7 +1,7 @@
 import petService from "../services/petService.js";
 
 async function getAll(req, res) {
-  res.json(await petService.getAll(req.auth));
+  res.json(await petService.getAll(req.auth, req.query));
 }
 
 async function getById(req, res) {
@@ -21,4 +21,8 @@ async function remove(req, res) {
   res.json({ message: "Pet deleted successfully" });
 }
 
-export default { getAll, getById, create, update, remove };
+async function reactivate(req, res) {
+  res.json(await petService.reactivate(req.params.id, req.auth));
+}
+
+export default { getAll, getById, create, update, remove, reactivate };

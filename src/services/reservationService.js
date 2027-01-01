@@ -15,6 +15,85 @@ const { createRecord } = shared;
 
 const ACTIVE_STATUSES = reservationStatuses.ACTIVE;
 const activeStatusFilter = { $or: [{ status: { $in: ACTIVE_STATUSES } }, { status: { $exists: false } }] };
+const ownerLocks = new Map();
+
+async function acquireOwnerLock(ownerId) {
+  const now = Date.now();
+  const memory = ownerLocks.get(ownerId);
+  if (memory && memory.until > now) return null;
+  const token = `${process.pid}:${now}:${Math.random().toString(36).slice(2)}`;
+  try {
+    const owner = await Owner.findOneAndUpdate(
+      {
+        _id: ownerId,
+        $or: [
+          { reservationLockUntil: { $exists: false } },
+          { reservationLockUntil: null },
+          { reservationLockUntil: { $lte: new Date(now) } },
+        ],
+      },
+      { $set: { reservationLockToken: token, reservationLockUntil: new Date(now + 10000) } },
+      { new: true }
+    );
+    if (owner) {
+      ownerLocks.set(ownerId, { token, until: now + 10000 });
+      return token;
+    }
+  } catch (error) {
+    throw new AppError(503, "Nije moguće pouzdano zaključati kreiranje termina. Pokušajte ponovo.");
+  }
+  return null;
+}
+
+async function releaseOwnerLock(ownerId, token) {
+  ownerLocks.delete(ownerId);
+  try {
+    await Owner.updateOne(
+      { _id: ownerId, reservationLockToken: token },
+      { $unset: { reservationLockToken: 1, reservationLockUntil: 1 } }
+    );
+  } catch {
+    // The short-lived lock expires automatically if release fails.
+  }
+}
+
+async function assertOwnerReservationLimits(ownerId, petId) {
+  const now = new Date();
+  const [ownerActive, petActive, recent] = await Promise.all([
+    Reservation.find({
+      vlasnik_id: ownerId,
+      ...activeStatusFilter,
+      datum: { $gt: now },
+    }),
+    Reservation.find({
+      ljubimac_id: petId,
+      ...activeStatusFilter,
+      datum: { $gt: now },
+    }),
+    Reservation.find({
+      vlasnik_id: ownerId,
+      createdAt: { $gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) },
+    }),
+  ]);
+  if (ownerActive.length >= reservationConfig.maxActiveReservationsPerOwner) {
+    throw new AppError(
+      409,
+      "Već imate maksimalan broj aktivnih termina. Novi termin možete rezervisati nakon završetka ili otkazivanja nekog postojećeg termina."
+    );
+  }
+  if (petActive.length >= reservationConfig.maxActiveReservationsPerPet) {
+    throw new AppError(
+      409,
+      "Ovaj ljubimac već ima maksimalan broj predstojećih termina. Termin možete rezervisati nakon završetka ili otkazivanja postojećeg."
+    );
+  }
+  if (recent.length >= reservationConfig.maxCreatedReservationsPerOwner24h) {
+    throw new AppError(
+      429,
+      "Dostigli ste ograničenje kreiranih termina u posljednja 24 sata. Pokušajte ponovo kasnije."
+    );
+  }
+}
 
 function statusOf(reservation) {
   return reservation.status || reservationStatuses.CONFIRMED;
@@ -134,6 +213,18 @@ async function create(data, auth) {
     throw new AppError(422, "Vlasnik izabranog ljubimca nije aktivan.");
   }
 
+  let ownerLockToken = null;
+  if (auth.role === "owner") {
+    for (let attempt = 0; attempt < 10 && !ownerLockToken; attempt += 1) {
+      ownerLockToken = await acquireOwnerLock(owner.vlasnik_id);
+      if (!ownerLockToken) await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    if (!ownerLockToken) {
+      throw new AppError(409, "Zahtjev za termin se trenutno obrađuje. Pokušajte ponovo.");
+    }
+  }
+
+  try {
   const vet = await Vet.findOne({
     _id: data.veterinar_id,
     status: 1,
@@ -182,13 +273,15 @@ async function create(data, auth) {
   if (petConflict) {
     throw new AppError(409, "Ovaj ljubimac već ima preklapajući termin. Odaberite drugo vrijeme.");
   }
+  if (auth.role === "owner") {
+    await assertOwnerReservationLimits(owner.vlasnik_id, pet.ljubimac_id);
+  }
 
   const actor = actorFields(auth);
   const now = new Date();
   const status = auth.role === "admin"
     ? reservationStatuses.CONFIRMED
     : reservationStatuses.PENDING;
-  try {
     const reservation = await createRecord(
       Reservation,
       "reservations",
@@ -204,15 +297,18 @@ async function create(data, auth) {
         statusChangedById: actor.id,
       }
     );
-    return Reservation.findById(reservation._id)
+    const created = Reservation.findById(reservation._id)
       .populate("owner")
       .populate("pet")
       .populate("vet");
+    return created;
   } catch (error) {
     if (error?.code === 11000) {
       throw new AppError(409, "Odabrani termin je upravo rezervisan. Odaberite drugo vrijeme ili drugog veterinara.");
     }
     throw error;
+  } finally {
+    if (ownerLockToken) await releaseOwnerLock(owner.vlasnik_id, ownerLockToken);
   }
 }
 

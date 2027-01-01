@@ -6,6 +6,8 @@ import VetAccount from "../models/VetAccount.js";
 import Vet from "../models/Vet.js";
 import errors from "../utils/errors.js";
 import jwt from "../utils/jwt.js";
+import RevokedToken from "../models/RevokedToken.js";
+import { createHash } from "node:crypto";
 
 const { JsonWebTokenError, TokenExpiredError, NotBeforeError } = jsonwebtoken;
 const { mongoose } = database;
@@ -34,6 +36,17 @@ export default async function authenticate(req, res, next) {
 
   if (!["admin", "owner", "vet"].includes(claims.role) || !claims.sub) {
     return res.status(401).json({ message: "Vaša sesija je istekla. Prijavite se ponovo." });
+  }
+  if (claims.jti) {
+    try {
+      const tokenHash = createHash("sha256").update(match[1]).digest("hex");
+      const revoked = await RevokedToken.findOne({ tokenHash }).select("_id");
+      if (revoked) {
+        return res.status(401).json({ message: "Vaša sesija je istekla. Prijavite se ponovo." });
+      }
+    } catch (error) {
+      return next(error);
+    }
   }
   if (mongoose.connection.readyState !== 1) {
     return next(new AppError(503, "Veza sa bazom podataka trenutno nije dostupna. Pokušajte ponovo kasnije."));

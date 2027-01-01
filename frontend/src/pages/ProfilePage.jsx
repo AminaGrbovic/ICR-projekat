@@ -113,6 +113,10 @@ export default function ProfilePage({ toast, onPasswordChanged, onLogout }) {
       );
       return;
     }
+    if (new TextEncoder().encode(passwordValues.new_password).length > 72) {
+      setPasswordError("Nova lozinka smije imati najviše 72 UTF-8 bajta.");
+      return;
+    }
 
     if (
       passwordValues.new_password !==
@@ -272,6 +276,7 @@ export default function ProfilePage({ toast, onPasswordChanged, onLogout }) {
                 <PasswordInput
                   name="current_password"
                   autoComplete="current-password"
+                  maxLength={72}
                   value={passwordValues.current_password}
                   onChange={updatePassword}
                   required
@@ -285,6 +290,7 @@ export default function ProfilePage({ toast, onPasswordChanged, onLogout }) {
                   name="new_password"
                   autoComplete="new-password"
                   minLength={8}
+                  maxLength={72}
                   value={passwordValues.new_password}
                   onChange={updatePassword}
                   required
@@ -298,6 +304,7 @@ export default function ProfilePage({ toast, onPasswordChanged, onLogout }) {
                   name="confirm_password"
                   autoComplete="new-password"
                   minLength={8}
+                  maxLength={72}
                   value={passwordValues.confirm_password}
                   onChange={updatePassword}
                   required

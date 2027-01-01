@@ -19,6 +19,7 @@ const mockApi = vi.hoisted(() => ({
     create: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    reactivate: vi.fn(),
     examinations: vi.fn(),
   },
   examinations: { list: vi.fn(), get: vi.fn(), create: vi.fn() },
@@ -29,6 +30,7 @@ const mockApi = vi.hoisted(() => ({
     createAccount: vi.fn(),
     update: vi.fn(),
     remove: vi.fn(),
+    reactivate: vi.fn(),
     create: vi.fn(),
   },
   owners: {
@@ -188,6 +190,38 @@ describe("administrator veterinarian account creation", () => {
     }));
     expect(await screen.findByText("Nalog je kreiran")).toBeTruthy();
     expect(mockApi.vets.account).toHaveBeenCalledWith(7);
+  });
+});
+
+describe("archive and owner access", () => {
+  it("filters archived admin pets and reactivates one", async () => {
+    mockApi.pets.list.mockResolvedValue([
+      { ljubimac_id: 4, ime: "Rex", vrsta: "Pas", status: 0, vlasnik_id: 7 },
+    ]);
+    mockApi.pets.reactivate.mockResolvedValue({});
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    render(<MemoryRouter><ResourcePage kind="pets" role="admin" toast={vi.fn()} /></MemoryRouter>);
+
+    await screen.findByRole("combobox", { name: "Filter aktivnih i arhiviranih zapisa" });
+    fireEvent.change(screen.getByRole("combobox", { name: "Filter aktivnih i arhiviranih zapisa" }), { target: { value: "archived" } });
+    await waitFor(() => expect(mockApi.pets.list).toHaveBeenCalledWith({ status: "archived" }));
+    const reactivate = await screen.findByRole("button", { name: "Ponovo aktiviraj: Rex" });
+    fireEvent.click(reactivate);
+    await waitFor(() => expect(mockApi.pets.reactivate).toHaveBeenCalledWith(4));
+  });
+
+  it("shows archived owner pets read-only with a health card", async () => {
+    mockApi.pets.list.mockResolvedValue([
+      { ljubimac_id: 4, ime: "Rex", vrsta: "Pas", status: 0, tezina: 12 },
+    ]);
+    mockApi.pets.examinations.mockResolvedValue([]);
+    render(<MemoryRouter><ResourcePage kind="pets" role="owner" toast={vi.fn()} /></MemoryRouter>);
+
+    await screen.findByText("Arhivirano · samo čitanje");
+    expect(screen.queryByRole("button", { name: "Izmeni: Rex" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Arhiviraj: Rex" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Zdravstveni karton/ }));
+    expect(await within(screen.getByRole("dialog")).findByRole("heading", { name: "Rex" })).toBeTruthy();
   });
 });
 

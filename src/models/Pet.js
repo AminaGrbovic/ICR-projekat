@@ -15,7 +15,7 @@ const petSchema = new mongoose.Schema(
       enum: PET_CATEGORIES,
     },
     rasa: { type: String, trim: true, maxlength: 255 },
-    pol: { type: String, trim: true, maxlength: 50 },
+    pol: { type: String, trim: true, enum: ["Mužjak", "Ženka"], maxlength: 50 },
     datum_rodjenja: {
       type: String,
       trim: true,

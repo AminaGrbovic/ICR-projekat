@@ -13,6 +13,8 @@ export default function HomePage({ session }) {
   const [serviceDialog, setServiceDialog] = useState(null);
   const navigate = useNavigate();
   const reservationTarget = session ? "/reservations" : "/login";
+  const bookingLabel = session?.role === "vet" ? "Moj raspored" : "Zakažite pregled";
+  const bookingPath = session?.role === "vet" ? "/reservations" : reservationTarget;
 
   useEffect(() => {
     const items = document.querySelectorAll(".care-section, .about-section, .home-appointment, .service-card");
@@ -77,7 +79,8 @@ export default function HomePage({ session }) {
         <h1>Njihove šape.<br />Naše <span>srce.</span></h1>
         <p className="hero-description">Svaki ljubimac zaslužuje pažnju, nežnost i brigu koja počinje slušanjem. Tu smo da zajedno čuvamo svaki njihov radosni korak.</p>
         <div className="hero-actions">
-          <a className="button primary hero-button" href="#usluge">Upoznajte naše usluge <ArrowRight size={17} /></a>
+          <button type="button" className="button primary hero-button" onClick={() => navigate(bookingPath)}>{bookingLabel} <ArrowRight size={17} /></button>
+          <a className="button secondary hero-button" href="#usluge">Upoznajte naše usluge <ArrowRight size={17} /></a>
           <a className="hero-discover" href="#o-nama"><span><ArrowDown size={16} /></span> Više o nama</a>
         </div>
         <div className="hero-reassurance"><div className="reassurance-icon"><Heart size={15} /></div><div><strong>Pažnja za svakog ljubimca</strong><span>Jer su porodica, a ne samo šape.</span></div></div>

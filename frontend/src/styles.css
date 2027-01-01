@@ -1010,6 +1010,10 @@ tbody tr:hover { background: #fffafd; }
   .topbar-user { max-width: 88px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .app-shell[data-role="admin"] .topbar-user-display { display: none; }
   .admin-mobile-logout { display: block; padding: 0; border: 0; color: #5e4d59; background: transparent; font-size: 13px; font-weight: 500; cursor: pointer; }
+  .admin-user-menu { position: relative; }
+  .admin-menu-popover { position: absolute; top: calc(100% + 8px); right: 0; z-index: 30; min-width: 150px; padding: 6px; border: 1px solid #eadde5; border-radius: 12px; background: #fff; box-shadow: 0 12px 32px rgba(85,70,83,.16); }
+  .admin-menu-popover button { display: flex; width: 100%; align-items: center; gap: 8px; min-height: 38px; padding: 8px 10px; border: 0; border-radius: 8px; color: #554653; background: transparent; cursor: pointer; }
+  .admin-menu-popover button:hover { background: #fbf2f7; color: #a33f69; }
   .admin-mobile-logout:focus-visible { outline: 3px solid rgba(211, 140, 157, .65); outline-offset: 3px; }
   .notification-panel { position: fixed; top: 73px; right: 12px; width: min(440px, calc(100vw - 48px)); max-height: min(68vh, 560px); }
   .notification-panel-actions { align-items: flex-start; flex-direction: column; }
@@ -1537,6 +1541,15 @@ tbody tr:hover { background: #fffafd; }
 .health-record-back:focus-visible { outline: 3px solid rgba(165, 81, 102, .45); outline-offset: 2px; }
 .profile-logout-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
 .profile-logout-actions .button { min-width: 150px; }
+.day-agenda-list { display: grid; gap: 10px; }
+.day-agenda-entry { display: grid; grid-template-columns: 18px 82px minmax(0, 1fr) minmax(0, 1fr) auto; align-items: center; gap: 9px; width: 100%; min-height: 54px; padding: 11px 12px; border: 1px solid #eee2ea; border-radius: 11px; color: #554653; background: #fff; text-align: left; }
+.day-agenda-entry:hover { border-color: #dfbdd0; background: #fffafd; }
+.day-agenda-entry strong { color: #493742; }
+.recommendation-agenda-entry { grid-template-columns: 18px 150px minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 600px) {
+  .day-agenda-entry, .recommendation-agenda-entry { grid-template-columns: 18px minmax(0, 1fr); }
+  .day-agenda-entry strong, .day-agenda-entry span { grid-column: 2; }
+}
 
 @media (max-width: 600px) {
   .reservation-page .calendar-selectors select { font-size: 13px; }

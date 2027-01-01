@@ -223,6 +223,9 @@ const paths = {
       conflict: true,
     }),
   },
+  "/api/logout": {
+    post: auth("Revoke the current JWT token and end the protected session", "Authentication", 200, ref("Message")),
+  },
   "/api/vet/me": {
     get: auth("Get the authenticated veterinarian's profile", "Veterinarian portal", 200, ref("VetProfile")),
   },
@@ -395,7 +398,7 @@ const options = {
             tel: { type: "string", maxLength: 10 },
             email: { type: "string", format: "email", maxLength: 255 },
             username: { type: "string", maxLength: 255 },
-            password: { type: "string", minLength: 8 },
+            password: { type: "string", minLength: 8, maxLength: 72, description: "Najviše 72 UTF-8 bajta." },
           },
         },
         Credentials: {
@@ -454,7 +457,7 @@ const options = {
           required: ["username", "password"],
           properties: {
             username: { type: "string", maxLength: 255 },
-            password: { type: "string", minLength: 8, maxLength: 255 },
+            password: { type: "string", minLength: 8, maxLength: 72, description: "Najviše 72 UTF-8 bajta." },
           },
         },
         VetAccountInfo: {
@@ -512,9 +515,9 @@ const options = {
           type: "object",
           required: ["current_password", "new_password", "confirm_password"],
           properties: {
-            current_password: { type: "string", maxLength: 255 },
-            new_password: { type: "string", minLength: 8, maxLength: 255 },
-            confirm_password: { type: "string", minLength: 8, maxLength: 255 },
+            current_password: { type: "string", maxLength: 72 },
+            new_password: { type: "string", minLength: 8, maxLength: 72, description: "Najviše 72 UTF-8 bajta." },
+            confirm_password: { type: "string", minLength: 8, maxLength: 72 },
           },
         },
         OwnerInput: {
@@ -542,7 +545,7 @@ const options = {
         },
         PetInput: {
           type: "object",
-          required: ["ime", "vrsta", "kategorija", "pol", "datum_rodjenja", "tezina"],
+          required: ["ime", "vrsta", "kategorija", "pol", "tezina"],
           properties: {
             ime: { type: "string" },
             vrsta: { type: "string" },
@@ -551,8 +554,9 @@ const options = {
               enum: ["Kućni ljubimci", "Egzotični ljubimci", "Domaće životinje"],
             },
             rasa: { type: "string", description: "Optional." },
-            pol: { type: "string" },
-            datum_rodjenja: { type: "string" },
+            pol: { type: "string", enum: ["Mužjak", "Ženka"] },
+            datum_rodjenja: { type: "string", format: "date", nullable: true, description: "Opciono kada je datum_rodjenja_nepoznat=true." },
+            datum_rodjenja_nepoznat: { type: "boolean", default: false },
             tezina: { type: "number" },
             vlasnik_id: { type: "integer", description: "Required for admin; ignored for owner." },
           },

@@ -148,7 +148,8 @@ describe("application session", () => {
     seedAdminSession();
     render(<MemoryRouter initialEntries={["/dashboard"]}><App /><LocationProbe /></MemoryRouter>);
 
-    fireEvent.click(screen.getByRole("button", { name: "Odjavi se, admin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Korisnički meni, admin" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Odjavi se" }));
 
     expect(screen.getByTestId("current-path").textContent).toBe("/login");
     expect(localStorage.getItem("vet-token")).toBeNull();

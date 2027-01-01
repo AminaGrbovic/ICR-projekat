@@ -23,6 +23,7 @@ router.put(
   asyncHandler(controller.updateMe)
 );
 router.get("/:id", authorize("admin"), asyncHandler(controller.getById));
+router.patch("/:id/reactivate", authorize("admin"), asyncHandler(controller.reactivate));
 router.put(
   "/:id",
   authorize("admin"),

@@ -1,4 +1,5 @@
 import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
 import errors from "./errors.js";
 
 const { AppError } = errors;
@@ -11,7 +12,7 @@ function secret() {
 }
 
 function createToken(id, role, tokenVersion) {
-  const claims = { role };
+  const claims = { role, jti: randomUUID() };
   if (tokenVersion !== undefined) claims.tokenVersion = tokenVersion;
   return jwt.sign(claims, secret(), { subject: String(id), expiresIn: "60m", algorithm: "HS256" });
 }

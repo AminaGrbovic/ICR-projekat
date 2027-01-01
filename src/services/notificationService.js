@@ -306,6 +306,14 @@ async function findReservationReminders(auth) {
         console.error("Skipping a reservation reminder because a required reference is invalid.");
         continue;
       }
+      if (auth.role === "owner") {
+        const currentPet = await Pet.findOne({
+          _id: petId,
+          vlasnik_id: receiver.recipient_id,
+          status: 1,
+        }).select("_id");
+        if (!currentPet) continue;
+      }
       const description = `${petNameOf(reservation)} · ${displayDateTime(reservation.datum)}. Termin počinje za ${window.label}.`;
       events.push(buildEvent(
         receiver.recipient_id, auth.role, window.type, "Podsjetnik za termin",
@@ -339,6 +347,8 @@ async function findCheckupReminders(auth) {
     if (!examinations.length) continue;
     const pets = await Pet.find({
       ljubimac_id: { $in: examinations.map((examination) => examination.ljubimac_id) },
+      vlasnik_id: receiver.recipient_id,
+      status: 1,
     }).select("ljubimac_id ime");
     const petNames = new Map(pets.map((pet) => [pet.ljubimac_id, pet.ime]));
     for (const examination of examinations) {

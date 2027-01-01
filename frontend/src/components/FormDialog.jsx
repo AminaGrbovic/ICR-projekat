@@ -52,11 +52,15 @@ export default function FormDialog({ title, description, fields, initial = {}, o
   }, []);
 
   const validateField = (field, value) => {
+    if (field.name === "datum_rodjenja" && values.datum_rodjenja_nepoznat) return "";
     const rawValue = value === null || value === undefined ? "" : String(value);
     const text = field.type === "password" ? rawValue : rawValue.trim();
     if (field.required && !text) return `Unesite ${field.label.toLocaleLowerCase("sr-Latn")}.`;
     if (field.minLength && text.length < field.minLength) {
       return `${field.label} mora imati najmanje ${field.minLength} znakova.`;
+    }
+    if (field.type === "password" && typeof TextEncoder !== "undefined" && new TextEncoder().encode(rawValue).length > 72) {
+      return "Lozinka smije imati najviše 72 UTF-8 bajta.";
     }
     if (field.type === "date" && text > today) return "Datum rođenja ne može biti u budućnosti.";
     if (field.type === "number" && text) {
@@ -69,7 +73,10 @@ export default function FormDialog({ title, description, fields, initial = {}, o
       }
     }
     if (field.type === "email" && text && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(text)) return "Unesite ispravnu adresu e-pošte.";
-    if (field.name === "tel" && text && text.length > 10) return "Broj telefona može sadržati najviše 10 karaktera.";
+    if (field.name === "tel" && text) {
+      if (text.length > 10) return "Broj telefona može sadržati najviše 10 karaktera.";
+      if (!/^\d+$/.test(text)) return "Broj telefona smije sadržavati samo cifre.";
+    }
     return "";
   };
 
@@ -122,7 +129,9 @@ export default function FormDialog({ title, description, fields, initial = {}, o
       const payload = {};
       for (const field of fields) {
         const value = values[field.name];
-        if (field.type === "number") {
+        if (field.type === "checkbox") {
+          payload[field.name] = Boolean(value);
+        } else if (field.type === "number") {
           if (value !== "") payload[field.name] = Number(value);
         } else if (field.valueType === "number") {
           if (value !== "") payload[field.name] = Number(value);
@@ -158,10 +167,24 @@ export default function FormDialog({ title, description, fields, initial = {}, o
           {error && <div className="form-error" role="alert"><AlertCircle size={17} /><span>{error}</span></div>}
           {sections.map((section) => <section className="field-section" key={section.title}><h3>{section.title}</h3><div className="field-grid">{section.fields.map((field) => {
             const InputComponent = field.type === "password" ? PasswordInput : "input";
+            if (field.type === "checkbox") {
+              return <label className={`field-control field-full ${fieldErrors[field.name] ? "field-invalid" : ""}`} key={field.name} htmlFor={`record-${field.name}`}>
+                <span className="field-label">{field.label}{!field.required && <small>opciono</small>}</span>
+                <input id={`record-${field.name}`} name={field.name} type="checkbox" checked={Boolean(values[field.name])} onChange={(event) => {
+                  const checked = event.target.checked;
+                  setValues((current) => {
+                    const next = { ...current, [field.name]: checked };
+                    field.onChange?.(checked, (changes) => Object.assign(next, changes));
+                    return next;
+                  });
+                }} />
+              </label>;
+            }
             const initialOptionMissing = field.type === "select" && values[field.name] && !field.options?.some((option) => String(option.value) === String(values[field.name]));
             const options = initialOptionMissing ? [{ value: values[field.name], label: `${values[field.name]} (postojeća vrednost)` }, ...(field.options || [])] : field.options;
+            const isUnknownBirthDate = field.name === "datum_rodjenja" && Boolean(values.datum_rodjenja_nepoznat);
             return <label className={`field-control ${field.fullWidth ? "field-full" : ""} ${fieldErrors[field.name] ? "field-invalid" : ""}`} key={field.name} htmlFor={`record-${field.name}`}><span className="field-label">{field.label}{field.required && <i aria-label="obavezno polje">*</i>}{!field.required && <small>opciono</small>}</span>
-            {field.type === "select" ? <select id={`record-${field.name}`} name={field.name} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => { const next = { ...current, [field.name]: value }; field.onChange?.(value, (changes) => Object.assign(next, changes)); return next; }); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} required={field.required} disabled={field.disabled} aria-invalid={fieldErrors[field.name] ? "true" : undefined} aria-describedby={fieldErrors[field.name] ? `error-${field.name}` : undefined}>{options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <InputComponent id={`record-${field.name}`} name={field.name} type={field.type || "text"} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => { const next = { ...current, [field.name]: value }; field.onChange?.(value, (changes) => Object.assign(next, changes)); return next; }); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} onBlur={(event) => setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, event.target.value) }))} required={field.required} maxLength={field.maxLength} minLength={field.minLength} min={field.type === "date" ? undefined : field.min} max={field.type === "date" ? today : field.max} step={field.step} placeholder={field.placeholder || (field.type === "number" ? "Unesite broj" : "Unesite podatak")} autoComplete={field.autoComplete} aria-invalid={fieldErrors[field.name] ? "true" : undefined} aria-describedby={fieldErrors[field.name] ? `error-${field.name}` : undefined} />}
+            {field.type === "select" ? <select id={`record-${field.name}`} name={field.name} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => { const next = { ...current, [field.name]: value }; field.onChange?.(value, (changes) => Object.assign(next, changes)); return next; }); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} required={field.required} disabled={field.disabled} aria-invalid={fieldErrors[field.name] ? "true" : undefined} aria-describedby={fieldErrors[field.name] ? `error-${field.name}` : undefined}>{options?.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}</select> : <InputComponent id={`record-${field.name}`} name={field.name} type={field.type || "text"} value={values[field.name] ?? ""} onChange={(event) => { const value = event.target.value; setValues((current) => { const next = { ...current, [field.name]: value }; field.onChange?.(value, (changes) => Object.assign(next, changes)); return next; }); setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, value) })); }} onBlur={(event) => setFieldErrors((current) => ({ ...current, [field.name]: validateField(field, event.target.value) }))} required={field.required && !isUnknownBirthDate} disabled={isUnknownBirthDate || field.disabled} maxLength={field.maxLength} minLength={field.minLength} min={field.type === "date" ? undefined : field.min} max={field.type === "date" ? today : field.max} step={field.step} placeholder={field.placeholder || (field.type === "number" ? "Unesite broj" : "Unesite podatak")} autoComplete={field.autoComplete} aria-invalid={fieldErrors[field.name] ? "true" : undefined} aria-describedby={fieldErrors[field.name] ? `error-${field.name}` : undefined} />}
             {field.hint && <span className="field-hint">{field.hint}</span>}
             {fieldErrors[field.name] && <span id={`error-${field.name}`} className="field-error" role="alert">{fieldErrors[field.name]}</span>}
           </label>;

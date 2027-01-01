@@ -15,6 +15,7 @@ import examinationService from "../src/services/examinationService.js";
 import examinationValidator from "../src/validators/examination.js";
 import swaggerSpec from "../src/config/swagger.js";
 import jwt from "../src/utils/jwt.js";
+import RevokedToken from "../src/models/RevokedToken.js";
 
 const connection = database.mongoose.connection;
 const appointmentTime = Date.parse("2026-08-12T10:00:00.000Z");
@@ -33,6 +34,9 @@ const baseInput = () => ({
 function databaseReady(t) {
   const previous = connection.readyState;
   connection.readyState = 1;
+  t.mock.method(RevokedToken, "findOne", () => ({
+    select: async () => null,
+  }));
   t.after(() => {
     connection.readyState = previous;
   });

@@ -22,6 +22,8 @@ const ownerSchema = new mongoose.Schema(
     password: { type: String, select: false },
     tokenVersion: { type: Number, default: 0 },
     status: Number,
+    reservationLockToken: { type: String, select: false },
+    reservationLockUntil: { type: Date, select: false },
   },
   {
     timestamps: false,

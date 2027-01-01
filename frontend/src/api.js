@@ -132,11 +132,12 @@ const queryString = (filters = {}) => {
   return query ? `?${query}` : "";
 };
 const resource = (path) => ({
-  list: () => request("get", path),
+  list: (filters) => request("get", `${path}${queryString(filters)}`),
   get: (id) => request("get", `${path}/${id}`),
   create: (data) => request("post", path, data),
   update: (id, data) => request("put", `${path}/${id}`, data),
   remove: (id) => request("delete", `${path}/${id}`),
+  reactivate: (id) => request("patch", `${path}/${encodeURIComponent(id)}/reactivate`, {}),
 });
 
 export const api = {
@@ -148,12 +149,13 @@ export const api = {
       : "/backend-welcome"
   ).then(({ data }) => data),
   health: () => request("get", "/health"),
+  logout: () => request("post", "/logout"),
   register: (data) => request("post", "/owners/register", data),
   login: (data) => request("post", "/login", data),
   vetsCount: () => request("get", "/public/vets-count"),
   medicines: resource("/medicine"),
   owners: {
-    list: () => request("get", "/owners"),
+    list: (filters) => request("get", `/owners${queryString(filters)}`),
     create: (data) => request("post", "/owners", data),
     me: () => request("get", "/owners/me"),
     updateMe: (data) => request("put", "/owners/me", data),
@@ -161,6 +163,7 @@ export const api = {
     get: (id) => request("get", `/owners/${id}`),
     update: (id, data) => request("put", `/owners/${id}`, data),
     remove: (id) => request("delete", `/owners/${id}`),
+    reactivate: (id) => request("patch", `/owners/${encodeURIComponent(id)}/reactivate`, {}),
   },
   pets: {
     ...resource("/pets"),
